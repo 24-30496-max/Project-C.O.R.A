@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" role="img" aria-label="Three asks of Sustainable Development Goal 2: food all year round, more productive small farms, and resilient practices.">
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#10382b}.s{font-size:14px;fill:#4f6358}.t{font-size:20px;font-weight:700}.n{font-size:34px;font-weight:700;fill:#bcdc6e}</style>
+<rect width="720" height="300" fill="#f8faf7"/>
+<g><rect x="24" y="30" width="216" height="240" rx="14" fill="#fff" stroke="#d0dbd3" stroke-width="2"/><circle cx="62" cy="76" r="26" fill="#10382b"/><text class="n" x="62" y="88" text-anchor="middle">1</text>
+<text class="t" x="44" y="136">Food all year</text><text class="s" x="44" y="164">Safe, nutritious and sufficient</text><text class="s" x="44" y="184">food in every season.</text><text class="s" x="44" y="224">Target 2.1</text></g>
+<g><rect x="252" y="30" width="216" height="240" rx="14" fill="#fff" stroke="#d0dbd3" stroke-width="2"/><circle cx="290" cy="76" r="26" fill="#10382b"/><text class="n" x="290" y="88" text-anchor="middle">2</text>
+<text class="t" x="272" y="136">More from small farms</text><text class="s" x="272" y="164">Higher productivity and</text><text class="s" x="272" y="184">income for small producers.</text><text class="s" x="272" y="224">Target 2.3</text></g>
+<g><rect x="480" y="30" width="216" height="240" rx="14" fill="#fff" stroke="#d0dbd3" stroke-width="2"/><circle cx="518" cy="76" r="26" fill="#10382b"/><text class="n" x="518" y="88" text-anchor="middle">3</text>
+<text class="t" x="500" y="136">Resilient practices</text><text class="s" x="500" y="164">Farming that adapts to climate</text><text class="s" x="500" y="184">and protects land and water.</text><text class="s" x="500" y="224">Target 2.4</text></g>
+</svg>

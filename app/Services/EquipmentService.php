@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\CommandRejected;
+use App\Models\ActivityLog;
+use App\Models\Alert;
+use App\Models\Device;
+use App\Models\Equipment;
+use App\Models\EquipmentCommand;
+use App\Models\EquipmentEvent;
+use App\Models\User;
+
+/** Actuator Control Module (server side): validates and queues overrides, records equipment state. */
+class EquipmentService
+{
+    /** Stores a new state (and one history row) only when it actually changed. */
+    public function recordState(Equipment $equipment, bool $on, string $source, ?int $userId = null): void
+    {
+        if ($equipment->is_on === $on && $equipment->last_changed_at !== null) {
+            return;
+        }
+
+        $equipment->forceFill(['is_on' => $on, 'last_source' => $source, 'last_changed_at' => now()])->save();
+
+        EquipmentEvent::create(['equipment_id' => $equipment->id, 'is_on' => $on, 'source' => $source, 'user_id' => $userId]);
+    }
+
+    /** Equipment key => target_ranges.metric that carries its Time of ON (seconds, Admin-adjustable). */
+    private const TIME_ON_METRIC = ['water_pump' => 'soil_raw', 'humidifier' => 'humidity_pct'];
+
+    private const TIME_ON_DEFAULT = ['water_pump' => 120, 'humidifier' => 180];
+
+    /** Time of ON in seconds for one piece of equipment; 0 means "runs while the condition lasts". */
+    public function timeOnSeconds(string $key): int
+    {
+        $metric = self::TIME_ON_METRIC[$key] ?? null;
+        if ($metric === null) {
+            return 0;
+        }
+
+        return (int) (\App\Models\TargetRange::where('metric', $metric)->value('time_on_seconds') ?? self::TIME_ON_DEFAULT[$key]);
+    }
+
+    public function request(User $user, Equipment $equipment, bool $on): EquipmentCommand
+    {
+        $device = $this->usableDevice();
+
+        if ($equipment->key === 'water_pump' && $on && Alert::open()->where('code', 'TANK_LOW')->exists()) {
+            throw new CommandRejected('The water tank is low, so the pump is blocked. Refill the tank first.');
+        }
+
+        EquipmentCommand::where('device_id', $device->id)
+            ->where('equipment_id', $equipment->id)
+            ->where('status', 'pending')
+            ->update(['status' => 'expired', 'note' => 'Replaced by a newer command']);
+
+        $command = EquipmentCommand::create([
+            'device_id' => $device->id,
+            'equipment_id' => $equipment->id,
+            'action' => $on ? 'ON' : 'OFF',
+            'requested_by' => $user->id,
+        ]);
+
+        ActivityLog::record(
+            'equipment.command',
+            sprintf('%s requested: %s %s', $user->name, $equipment->label, $on ? 'on' : 'off'),
+            ['equipment' => $equipment->key, 'action' => $command->action],
+            $user,
+        );
+
+        return $command;
+    }
+
+    public function emergencyStop(User $user): EquipmentCommand
+    {
+        $device = Device::current();
+        if (! $device || ! $device->isOnline()) {
+            throw new CommandRejected('The controller is offline. Use the physical emergency button on the greenhouse.');
+        }
+
+        $command = EquipmentCommand::create([
+            'device_id' => $device->id,
+            'action' => 'emergency_stop',
+            'requested_by' => $user->id,
+        ]);
+
+        ActivityLog::record('equipment.emergency_stop', $user->name.' requested an emergency stop', [], $user);
+
+        return $command;
+    }
+
+    public function emergencyRelease(User $user): EquipmentCommand
+    {
+        $device = Device::current();
+        if (! $device || ! $device->isOnline()) {
+            throw new CommandRejected('The controller is offline, so it cannot be unlocked from here.');
+        }
+        if (! $device->emergency_locked) {
+            throw new CommandRejected('The emergency stop is not engaged.');
+        }
+
+        $command = EquipmentCommand::create([
+            'device_id' => $device->id,
+            'action' => 'emergency_release',
+            'requested_by' => $user->id,
+        ]);
+
+        ActivityLog::record('equipment.emergency_release', $user->name.' requested to unlock the emergency stop', [], $user);
+
+        return $command;
+    }
+
+    private function usableDevice(): Device
+    {
+        $device = Device::current();
+
+        if (! $device) {
+            throw new CommandRejected('No controller has connected yet.');
+        }
+        if (! $device->isOnline()) {
+            throw new CommandRejected('The controller is offline, so the command cannot be delivered.');
+        }
+        if ($device->emergency_locked) {
+            throw new CommandRejected('The emergency stop is engaged. An Owner/Admin must unlock it first.');
+        }
+
+        return $device;
+    }
+}

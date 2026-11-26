@@ -1,0 +1,205 @@
+@extends('layouts.site')
+@section('title', config('greenhouse.tagline'))
+
+@push('head')
+    <link rel="stylesheet" href="{{ asset('css/home.css') }}">
+    <script src="{{ asset('js/home.js') }}" defer></script>
+@endpush
+
+@section('bare')
+<section class="hero">
+    <div class="container hero-grid">
+        <div>
+            <h1>{{ config('greenhouse.tagline') }}</h1>
+            <p class="lede">A smart greenhouse watches a lettuce crop day and night: air, soil, light and water. This site shows what it sees, warns you early, and lets approved staff step in from anywhere on the farm network.</p>
+            <div class="cluster">
+                <a class="btn btn-primary" href="{{ route('how') }}">See how it works</a>
+                @guest
+                    <a class="btn" href="{{ route('register') }}">Create an account</a>
+                @else
+                    @can('use-dashboard')
+                        <a class="btn" href="{{ route('dashboard') }}">Open the dashboard</a>
+                    @endcan
+                @endguest
+            </div>
+        </div>
+    </div>
+</section>
+
+@include('partials.home.subnav')
+@include('partials.home.showcase-carousel')
+
+
+<div class="container">@include('partials.flash')</div>
+
+@if ($personal && ($personal['recent']->isNotEmpty() || $personal['suggested']->isNotEmpty()))
+<section class="section">
+    <div class="container">
+        <div class="card">
+            <h2>Welcome back, {{ \Illuminate\Support\Str::before(auth()->user()->name, ' ') }}</h2>
+            <div class="grid grid-2 mt-2">
+                @if ($personal['recent']->isNotEmpty())
+                <div>
+                    <h3>Pick up where you left off</h3>
+                    <ul class="mt-1">
+                        @foreach ($personal['recent'] as $a)
+                            <li><a href="{{ route('articles.show', $a) }}">{{ $a->title }}</a> <span class="muted small">{{ $a->reading_minutes }} min</span></li>
+                        @endforeach
+                    </ul>
+                </div>
+                @endif
+                @if ($personal['suggested']->isNotEmpty())
+                <div>
+                    <h3>More from topics you read</h3>
+                    <ul class="mt-1">
+                        @foreach ($personal['suggested'] as $a)
+                            <li><a href="{{ route('articles.show', $a) }}">{{ $a->title }}</a> <span class="muted small">{{ $a->category }}</span></li>
+                        @endforeach
+                    </ul>
+                </div>
+                @endif
+            </div>
+        </div>
+    </div>
+</section>
+@endif
+
+<section class="section">
+    <div class="container grid grid-2">
+        <div class="stack">
+            <h2>Why a greenhouse helps end hunger</h2>
+            <p class="lede">SDG 2, Zero Hunger, asks for food that is available all year, for farms that produce more from what they have, and for farming that holds up in a changing climate.</p>
+            <p class="maxw-m">A small greenhouse can help with all three, but only if the grower knows what is happening inside it. Too hot, too dry, or too little water for a few hours can undo weeks of work. Project C.O.R.A. turns that guesswork into readings, warnings and one-tap controls.</p>
+            <p><a href="{{ route('articles.show', 'what-sdg-2-asks-of-small-farms') }}">Read what SDG 2 asks of small farms</a></p>
+        </div>
+        <div class="layers">
+            <div class="layer"><h3>It senses</h3><p>Air temperature and humidity, soil moisture, light, water-tank level and air quality, around the clock.</p></div>
+            <div class="layer"><h3>It decides</h3><p>Simple rules on the controller: water when the coconut coir gets dry, lights on in darkness, mesh cover and misting in heat, fans when air quality changes.</p></div>
+            <div class="layer"><h3>It acts</h3><p>A water pump, three ventilation fans, a misting humidifier, grow lights and a servo-driven retractable mesh cover switch on and off by themselves.</p></div>
+            <div class="layer"><h3>It reports</h3><p>Live readings, history charts and alerts here on the dashboard, with manual override for approved staff.</p></div>
+        </div>
+    </div>
+</section>
+
+
+<section class="section cx-section" id="overview">
+    <div class="container">
+        <div class="section-head"><h2>System overview and SDG 2 mission</h2></div>
+        <p class="lede maxw-m">{{ config('greenhouse.full_name') }}. <em>{{ config('greenhouse.tagline') }}</em></p>
+        <p class="maxw-m mt-1">{{ config('greenhouse.system_title') }}. It supports <strong>SDG 2: Zero Hunger</strong> by helping a small family farm protect its harvest, use water carefully and keep producing through heat and long rainy seasons.</p>
+        <div class="stat-grid mt-3">
+            <div class="stat"><div class="n">6</div><div class="l">Parameters, from 5 sensor modules</div></div>
+            <div class="stat"><div class="n">5</div><div class="l">Actuator groups</div></div>
+            <div class="stat"><div class="n">20 s</div><div class="l">Telemetry</div></div>
+            <div class="stat"><div class="n">15 s</div><div class="l">Command polling</div></div>
+            <div class="stat"><div class="n">45 s</div><div class="l">Offline fail-safe</div></div>
+        </div>
+    </div>
+    <div class="cx-overview-sdg">
+    <div class="container grid grid-2">
+        <div class="stack">
+            <h2>Why a greenhouse helps end hunger</h2>
+            <p class="lede">SDG 2, Zero Hunger, asks for food that is available all year, for farms that produce more from what they have, and for farming that holds up in a changing climate.</p>
+            <p class="maxw-m">A small greenhouse can help with all three, but only if the grower knows what is happening inside it. Too hot, too dry, or too little water for a few hours can undo weeks of work. Project C.O.R.A. turns that guesswork into readings, warnings and one-tap controls.</p>
+            <p><a href="{{ route('articles.show', 'what-sdg-2-asks-of-small-farms') }}">Read what SDG 2 asks of small farms</a></p>
+        </div>
+        <div class="layers">
+            <div class="layer"><h3>It senses</h3><p>Air temperature and humidity, soil moisture, light, water-tank level and air quality, around the clock.</p></div>
+            <div class="layer"><h3>It decides</h3><p>Simple rules on the controller: water when the coconut coir gets dry, lights on in darkness, mesh cover and misting in heat, fans when air quality changes.</p></div>
+            <div class="layer"><h3>It acts</h3><p>A water pump, three ventilation fans, a misting humidifier, grow lights and a servo-driven retractable mesh cover switch on and off by themselves.</p></div>
+            <div class="layer"><h3>It reports</h3><p>Live readings, history charts and alerts here on the dashboard, with manual override for approved staff.</p></div>
+        </div>
+    </div>
+</div>
+</section>
+
+@include('partials.home.client-spotlight')
+@include('partials.home.problem-solution')
+
+<section class="section cx-section" id="integration">
+    <div class="container">
+        <div class="section-head"><h2>Web-to-IoT integration</h2><a href="{{ route('how') }}#integration">Full documentation</a></div>
+        <p class="maxw-m">The ESP32-S3 sends readings to the Laravel Device API every <strong>20 seconds</strong> and polls for dashboard commands every <strong>15 seconds</strong>. If contact is lost for <strong>45 seconds</strong>, it switches to a safe local routine on its own.</p>
+
+        <div class="mt-3">@include('partials.home.snapshot')</div>
+
+        <div class="grid grid-2 mt-4">
+            @include('partials.showcase.four-tier')
+            <div class="card">@include('partials.showcase.integration-flow')</div>
+        </div>
+
+        <h3 class="mt-4">Follow one reading through the system</h3>
+        <div class="mt-2">@include('partials.home.stepper')</div>
+
+        <h3 class="mt-4">Diagram and blueprint viewer</h3>
+        <p class="muted maxw-m">Flip through the five design diagrams and click one to zoom in.</p>
+        <div class="mt-2">@include('partials.home.blueprints')</div>
+
+        <h3 class="mt-4">What the greenhouse does when the link drops</h3>
+        <div class="mt-2">@include('partials.home.failsafe')</div>
+    </div>
+</section>
+
+<section class="section cx-section" id="hardware">
+    <div class="container">
+        <div class="section-head"><h2>Hardware: sensors and actuators</h2><a href="{{ route('how') }}#hardware">Full rules</a></div>
+        @include('partials.home.hardware-cards')
+    </div>
+</section>
+
+<section class="section cx-section" id="researchers">
+    <div class="container">
+        <div class="section-head"><h2>Researchers and academic collaboration</h2><a href="{{ route('about') }}#collaboration">About the project</a></div>
+        <p class="maxw-m">{{ config('greenhouse.institution') }}, {{ config('greenhouse.college') }}. Section {{ config('greenhouse.section') }}, Group {{ config('greenhouse.group_number') }}.</p>
+        <h3 class="mt-3">4-subject collaboration</h3>
+        <div class="mt-2">@include('partials.home.courses-grid')</div>
+        <h3 class="mt-4">Group {{ config('greenhouse.group_number') }} researchers and developers</h3>
+        <div class="mt-2">@include('partials.home.researchers')</div>
+    </div>
+</section>
+
+<section class="section cx-section" id="faqs">
+    <div class="container">
+        <div class="section-head"><h2>Frequently asked questions</h2><a href="{{ route('faq') }}">All questions</a></div>
+        @include('partials.home.faq-accordion')
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="section-head">
+            <h2>Latest articles</h2>
+            <a href="{{ route('articles.index') }}">All articles</a>
+        </div>
+        <div class="grid grid-3">
+            @foreach ($articles as $article)
+                @include('public.articles.card', ['article' => $article])
+            @endforeach
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="section-head"><h2>What users say</h2><a href="{{ route('testimonials') }}">More</a></div>
+        <div class="grid grid-3">
+            @foreach ($testimonials as $t)
+                @include('public.testimonial-card', ['t' => $t])
+            @endforeach
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="card cta">
+            <h2>Running a greenhouse, or learning how?</h2>
+            <p class="lede mt-1">Create a free account to comment on articles and share your own experience. Farm staff can ask the owner for dashboard access.</p>
+            <div class="cluster mt-2">
+                @guest<a class="btn btn-primary" href="{{ route('register') }}">Create an account</a>@endguest
+                <a class="btn" href="{{ route('contact') }}">Ask the team a question</a>
+            </div>
+        </div>
+    </div>
+</section>
+@endsection

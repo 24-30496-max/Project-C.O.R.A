@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280" role="img" aria-label="Climate loop. When the air temperature reaches 30 degrees Celsius or above, the mesh shade closes and the humidifier starts. When the air-quality reading spikes, the three fans start. Each response clears when readings return to normal.">
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#10382b}.s{font-size:14px;fill:#4f6358}.t{font-size:17px;font-weight:700}.a{stroke:#10382b;stroke-width:2.5;fill:none;marker-end:url(#h)}</style>
+<defs><marker id="h" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#10382b"/></marker></defs>
+<rect width="720" height="280" fill="#f8faf7"/>
+<rect x="24" y="48" width="210" height="84" rx="12" fill="#f7ecd2" stroke="#c98a1b" stroke-width="2"/><text class="t" x="42" y="82">Air temperature</text><text class="s" x="42" y="106">30 °C or above</text>
+<rect x="24" y="168" width="210" height="84" rx="12" fill="#f6dcd7" stroke="#b23a2c" stroke-width="2"/><text class="t" x="42" y="202">Air-quality spike</text><text class="s" x="42" y="226">MQ-135 reading jumps</text>
+<rect x="400" y="14" width="296" height="74" rx="12" fill="#fff" stroke="#10382b" stroke-width="2"/><text class="t" x="418" y="46">Mesh shade closes</text><text class="s" x="418" y="68">cuts incoming sunlight</text>
+<rect x="400" y="98" width="296" height="74" rx="12" fill="#fff" stroke="#10382b" stroke-width="2"/><text class="t" x="418" y="130">Humidifier turns on</text><text class="s" x="418" y="152">adds moisture to the air</text>
+<rect x="400" y="182" width="296" height="74" rx="12" fill="#fff" stroke="#10382b" stroke-width="2"/><text class="t" x="418" y="214">Three fans start</text><text class="s" x="418" y="236">two bring air in, one pushes it out</text>
+<path class="a" d="M234 80 L394 52"/><path class="a" d="M234 100 L394 130"/><path class="a" d="M234 210 H394"/>
+<text class="s" x="258" y="274">Each response clears when the readings return to normal.</text>
+</svg>

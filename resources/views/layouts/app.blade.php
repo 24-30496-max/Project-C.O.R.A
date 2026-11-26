@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>@yield('title') | {{ config('greenhouse.name') }}</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    @if (request()->attributes->get('view_token'))<meta name="view-token" content="{{ request()->attributes->get('view_token') }}">@endif
+    <link rel="icon" href="{{ asset('img/logo.svg') }}" type="image/svg+xml">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <script src="{{ asset('js/app.js') }}" defer></script>
+    @stack('head')
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+@php
+    $openAlerts = \App\Models\Alert::open()->count();
+    $unreadMessages = auth()->user()->isOwner() ? \App\Models\ContactMessage::where('status', 'new')->count() : 0;
+    $pendingUsers = auth()->user()->isOwner() ? \App\Models\User::where('is_approved', false)->count() : 0;
+    $pendingTestimonials = auth()->user()->isOwner() ? \App\Models\Testimonial::where('status', 'pending')->count() : 0;
+@endphp
+<div class="app">
+    <aside class="sidebar">
+        <a class="brand" href="{{ route('home') }}">@include('partials.logo') {{ config('greenhouse.name') }}</a>
+        <nav aria-label="Dashboard">
+            <div class="side-group">
+                <h2>Greenhouse</h2>
+                <ul class="side-nav">
+                    <li><a href="{{ route('dashboard') }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif>Live readings</a></li>
+                    <li><a href="{{ route('dashboard.history') }}" @if (request()->routeIs('dashboard.history')) aria-current="page" @endif>History</a></li>
+                    <li><a href="{{ route('dashboard.alerts') }}" @if (request()->routeIs('dashboard.alerts')) aria-current="page" @endif>Alerts <span class="badge" id="alert-count" @if (! $openAlerts) hidden @endif>{{ $openAlerts }}</span></a></li>
+                    <li><a href="{{ route('dashboard.equipment') }}" @if (request()->routeIs('dashboard.equipment')) aria-current="page" @endif>Equipment</a></li>
+                    <li><a href="{{ route('dashboard.targets') }}" @if (request()->routeIs('dashboard.targets')) aria-current="page" @endif>Target ranges</a></li>
+                </ul>
+            </div>
+            @can('administer')
+                <div class="side-group">
+                    <h2>Owner/Admin</h2>
+                    <ul class="side-nav">
+                        <li><a href="{{ route('admin.analytics') }}" @if (request()->routeIs('admin.analytics')) aria-current="page" @endif>Analytics</a></li>
+                        <li><a href="{{ route('admin.users') }}" @if (request()->routeIs('admin.users*')) aria-current="page" @endif>Users @if ($pendingUsers)<span class="badge">{{ $pendingUsers }}</span>@endif</a></li>
+                        <li><a href="{{ route('admin.articles.index') }}" @if (request()->routeIs('admin.articles.*')) aria-current="page" @endif>Articles</a></li>
+                        <li><a href="{{ route('admin.faqs') }}" @if (request()->routeIs('admin.faqs')) aria-current="page" @endif>FAQ</a></li>
+                        <li><a href="{{ route('admin.testimonials') }}" @if (request()->routeIs('admin.testimonials')) aria-current="page" @endif>Testimonials @if ($pendingTestimonials)<span class="badge">{{ $pendingTestimonials }}</span>@endif</a></li>
+                        <li><a href="{{ route('admin.messages') }}" @if (request()->routeIs('admin.messages*')) aria-current="page" @endif>Messages @if ($unreadMessages)<span class="badge">{{ $unreadMessages }}</span>@endif</a></li>
+                        <li><a href="{{ route('admin.audit') }}" @if (request()->routeIs('admin.audit')) aria-current="page" @endif>Audit trail</a></li>
+                        <li><a href="{{ route('admin.sms') }}" @if (request()->routeIs('admin.sms')) aria-current="page" @endif>SMS log</a></li>
+                        <li><a href="{{ route('admin.errors') }}" @if (request()->routeIs('admin.errors')) aria-current="page" @endif>Error log</a></li>
+                    </ul>
+                </div>
+            @endcan
+        </nav>
+    </aside>
+    <div class="app-main" id="main">
+        <div class="topbar">
+            <a href="{{ route('home') }}">Back to public site</a>
+            <div class="who">
+                <span><strong>{{ auth()->user()->name }}</strong> <span class="chip">{{ auth()->user()->roleLabel() }}</span></span>
+                <a href="{{ route('profile') }}">Profile</a>
+                <form method="post" action="{{ route('logout') }}">@csrf <button class="btn btn-sm" type="submit">Sign out</button></form>
+            </div>
+        </div>
+        @include('partials.flash')
+        @yield('content')
+    </div>
+</div>
+</body>
+</html>

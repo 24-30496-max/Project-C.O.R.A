@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" role="img" aria-label="A soil-moisture sensor reads highest in air, high in dry soil, and lowest in water. The target band sits between the wet and dry readings.">
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#10382b}.s{font-size:14px;fill:#4f6358}.t{font-size:16px;font-weight:700}</style>
+<rect width="720" height="220" fill="#f8faf7"/>
+<text class="t" x="40" y="36">Raw sensor reading (higher means drier)</text>
+<rect x="40" y="84" width="640" height="18" rx="9" fill="#dfe7e1"/>
+<rect x="250" y="84" width="230" height="18" rx="9" fill="#bcdc6e"/>
+<g stroke="#10382b" stroke-width="3"><line x1="60" y1="70" x2="60" y2="116"/><line x1="250" y1="70" x2="250" y2="116"/><line x1="480" y1="70" x2="480" y2="116"/><line x1="660" y1="70" x2="660" y2="116"/></g>
+<text class="t" x="60" y="144" text-anchor="start">In water</text><text class="s" x="60" y="164">lowest reading</text>
+<text class="t" x="365" y="144" text-anchor="middle">Target band</text><text class="s" x="365" y="164" text-anchor="middle">set from your own soil</text>
+<text class="t" x="480" y="190" text-anchor="middle">Too dry above here</text>
+<text class="t" x="660" y="144" text-anchor="end">In air</text><text class="s" x="660" y="164" text-anchor="end">highest reading</text>
+</svg>

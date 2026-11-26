@@ -1,0 +1,2 @@
+<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="70 18" stroke-linecap="round"/><path d="M10 21c0-6 4-10 12-10 0 7-4 11-10 11l-2 3" fill="#2e7b4e" stroke="#10382b" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+<?php /**PATH C:\Users\Drey\Desktop\greenhouse-web-batch1-3\greenhouse-web\resources\views/partials/logo.blade.php ENDPATH**/ ?>

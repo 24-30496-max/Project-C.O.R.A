@@ -1,0 +1,50 @@
+@extends('layouts.app')
+@section('title', 'Alerts')
+
+@section('content')
+<div class="page-head">
+    <h1>Alerts</h1>
+    <p>An alert opens when a reading leaves its target range and closes by itself when the reading recovers.</p>
+</div>
+
+<section aria-labelledby="open-h">
+    <h2 id="open-h" class="mb-2">Active now</h2>
+    @forelse ($open as $a)
+        <div class="alert-row {{ $a->severity }}">
+            <div>
+                <span class="title">{{ $a->message }}</span>
+                <div class="small">{{ $a->detail }} · opened {{ $a->opened_at->diffForHumans() }}
+                    @if ($a->acknowledged_at) · acknowledged by {{ $a->acknowledger?->name ?? 'staff' }} @endif
+                </div>
+            </div>
+            @unless ($a->acknowledged_at)
+                <form method="post" action="{{ route('dashboard.alerts.acknowledge', $a) }}">@csrf <button class="btn btn-sm" type="submit">Acknowledge</button></form>
+            @endunless
+        </div>
+    @empty
+        <p class="empty">No active alerts. Everything is within its target range.</p>
+    @endforelse
+</section>
+
+<section class="mt-4" aria-labelledby="past-h">
+    <h2 id="past-h" class="mb-2">Resolved</h2>
+    @if ($history->isEmpty())
+        <p class="empty">Resolved alerts will be listed here.</p>
+    @else
+        <div class="table-wrap"><table class="data">
+            <thead><tr><th>Alert</th><th>Details</th><th>Opened</th><th>Resolved</th></tr></thead>
+            <tbody>
+            @foreach ($history as $a)
+                <tr>
+                    <td><span class="chip @if ($a->severity === 'critical') chip-bad @else chip-warn @endif">{{ $a->message }}</span></td>
+                    <td>{{ $a->detail }}</td>
+                    <td class="nowrap">{{ $a->opened_at->format('M j, g:i a') }}</td>
+                    <td class="nowrap">{{ $a->resolved_at->format('M j, g:i a') }}</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table></div>
+        {{ $history->links() }}
+    @endif
+</section>
+@endsection

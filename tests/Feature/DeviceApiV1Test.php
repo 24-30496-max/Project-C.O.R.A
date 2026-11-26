@@ -1,0 +1,62 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Device;
+use App\Models\Equipment;
+use App\Models\EquipmentCommand;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class DeviceApiV1Test extends TestCase
+{
+    use RefreshDatabase;
+
+    private const KEY = 'abcdef0123456789abcdef0123456789abcdef0123456789';
+
+    private Device $device;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(\Database\Seeders\GreenhouseSeeder::class);
+        $this->device = Device::create(['name' => 'Test controller', 'api_key_hash' => hash('sha256', self::KEY)]);
+    }
+
+    private function h(): array
+    {
+        return ['X-API-Key' => self::KEY];
+    }
+
+    public function test_telemetry_returns_status_ok_and_stores_a_reading(): void
+    {
+        $this->postJson('/api/v1/device/telemetry', ['temperature_c' => 24.5, 'humidity_pct' => 68, 'soil_raw' => 1850, 'light_lux' => 420.5, 'water_distance_cm' => 12.4, 'gas_raw' => 510], $this->h())
+            ->assertOk()->assertJsonPath('status', 'ok')->assertJsonStructure(['status', 'reading_id']);
+        $this->assertNotNull($this->device->fresh()->last_seen_at);
+    }
+
+    public function test_poll_and_ack_update_the_heartbeat_and_follow_the_spec_shapes(): void
+    {
+        $this->getJson('/api/v1/device/poll', [])->assertUnauthorized();
+
+        $staff = User::factory()->approvedStaff()->create();
+        $this->postJson('/api/v1/device/telemetry', ['temperature_c' => 24], $this->h())->assertOk();
+        $this->actingAs($staff)->post(route('dashboard.equipment.toggle', ['equipment' => 'water_pump']), ['on' => 1])->assertRedirect();
+
+        $poll = $this->getJson('/api/v1/device/poll', $this->h())->assertOk()
+            ->assertJsonPath('emergency_locked', false)
+            ->assertJsonPath('target_ranges.soil.time_on_seconds', 120)
+            ->assertJsonPath('target_ranges.humidity.time_on_seconds', 180)
+            ->assertJsonPath('commands.0.equipment_key', 'water_pump')
+            ->assertJsonPath('commands.0.action', 'ON');
+        $id = $poll->json('commands.0.command_id');
+
+        $this->postJson('/api/v1/device/ack', ['command_id' => $id, 'equipment_key' => 'water_pump', 'is_on' => true, 'source' => 'manual'], $this->h())
+            ->assertOk()->assertExactJson(['status' => 'acknowledged']);
+
+        $this->assertSame('completed', EquipmentCommand::find($id)->status);
+        $this->assertTrue(Equipment::where('key', 'water_pump')->first()->is_on);
+        $this->postJson('/api/v1/device/ack', ['equipment_key' => 'humidifier', 'is_on' => true, 'source' => 'bogus'], $this->h())->assertStatus(422);
+    }
+}
