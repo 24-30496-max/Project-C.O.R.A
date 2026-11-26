@@ -4,11 +4,15 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>@yield('title') | {{ config('greenhouse.name') }}</title>
+    <title>@yield('title') | Project C.O.R.A.</title>
+    <meta name="theme-color" content="#0a271e">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @if (request()->attributes->get('view_token'))<meta name="view-token" content="{{ request()->attributes->get('view_token') }}">@endif
     <link rel="icon" href="{{ asset('img/logo.svg') }}" type="image/svg+xml">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@500;600&display=swap">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
     <script src="{{ asset('js/app.js') }}" defer></script>
     @stack('head')
 </head>
@@ -22,8 +26,17 @@
 @endphp
 <div class="app">
     <aside class="sidebar">
-        <a class="brand" href="{{ route('home') }}">@include('partials.logo') {{ config('greenhouse.name') }}</a>
-        <nav aria-label="Dashboard">
+        <div class="sidebar-head">
+            <a class="brand" href="{{ route('home') }}" aria-label="Project C.O.R.A. home">
+                @include('partials.logo')
+                <span class="brand-text">C.O.R.A.<span class="brand-sub">Greenhouse console</span></span>
+            </a>
+            <button class="btn btn-sm nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav">
+                <svg class="nav-toggle-icon" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h14M3 10h14M3 14h14"/></svg>
+                Menu
+            </button>
+        </div>
+        <nav class="sidebar-nav" id="site-nav" aria-label="Dashboard">
             <div class="side-group">
                 <h2>Greenhouse</h2>
                 <ul class="side-nav">
@@ -51,6 +64,7 @@
                 </div>
             @endcan
         </nav>
+        <p class="sidebar-foot">Project C.O.R.A.<br>Crop Observation &amp; Responsive Automation</p>
     </aside>
     <div class="app-main" id="main">
         <div class="topbar">
