@@ -8,7 +8,7 @@
 @endphp
 
 @section('content')
-<div id="history" data-url="{{ route('dashboard.api.history') }}" data-first="{{ $first }}" data-range="{{ $defaultRange }}" data-temp-unit="{{ $unit }}" data-labels="{{ json_encode($labels) }}">
+<div id="history" class="cmd" data-url="{{ route('dashboard.api.history') }}" data-first="{{ $first }}" data-range="{{ $defaultRange }}" data-temp-unit="{{ $unit }}" data-labels="{{ json_encode($labels) }}">
     <div class="page-head">
         <h1>History</h1>
         <p>How each reading changed over time. The green band is the target range.</p>
@@ -35,8 +35,8 @@
     </div>
     <div id="stats" class="stat-grid mt-2"></div>
 
-    <section class="mt-4">
-        <h2>Download the data</h2>
+    <section class="cmd-block">
+        <div class="section-head"><h2>Download the data</h2></div>
         <p class="muted mt-1">Every reading as a spreadsheet file (CSV). Times are in UTC.</p>
         <div class="cluster mt-1">
             <a class="btn btn-sm" href="{{ route('dashboard.export', ['days' => 1]) }}">Last 24 hours</a>

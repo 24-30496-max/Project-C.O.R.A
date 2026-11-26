@@ -2,6 +2,7 @@
 @section('title', 'Target ranges')
 
 @section('content')
+<div class="cmd">
 <div class="page-head">
     <h1>Target ranges</h1>
     <p>The limits that open alerts and draw the green bands. Tick "Calibrated" once a limit has been checked against your own greenhouse. Leave a box empty for no limit. "Time of ON" is how long the linked equipment runs per cycle (0 = runs while the reading is out of range). "Max SMS alerts" caps the repeat texts sent to the Owner for one ongoing problem (default 5).</p>
@@ -61,4 +62,5 @@
 </table></div>
 <p class="muted mt-2">Only an Owner/Admin can change these.</p>
 @endcan
+</div>
 @endsection

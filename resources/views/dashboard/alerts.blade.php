@@ -2,13 +2,14 @@
 @section('title', 'Alerts')
 
 @section('content')
+<div class="cmd">
 <div class="page-head">
     <h1>Alerts</h1>
     <p>An alert opens when a reading leaves its target range and closes by itself when the reading recovers.</p>
 </div>
 
-<section aria-labelledby="open-h">
-    <h2 id="open-h" class="mb-2">Active now</h2>
+<section aria-labelledby="open-h" class="cmd-block">
+    <div class="section-head"><h2 id="open-h">Active now</h2></div>
     @forelse ($open as $a)
         <div class="alert-row {{ $a->severity }}">
             <div>
@@ -26,8 +27,8 @@
     @endforelse
 </section>
 
-<section class="mt-4" aria-labelledby="past-h">
-    <h2 id="past-h" class="mb-2">Resolved</h2>
+<section aria-labelledby="past-h" class="cmd-block">
+    <div class="section-head"><h2 id="past-h">Resolved</h2></div>
     @if ($history->isEmpty())
         <p class="empty">Resolved alerts will be listed here.</p>
     @else
@@ -39,7 +40,7 @@
                     <td><span class="chip @if ($a->severity === 'critical') chip-bad @else chip-warn @endif">{{ $a->message }}</span></td>
                     <td>{{ $a->detail }}</td>
                     <td class="nowrap">{{ $a->opened_at->format('M j, g:i a') }}</td>
-                    <td class="nowrap">{{ $a->resolved_at->format('M j, g:i a') }}</td>
+                    <td class="nowrap">{{ $a->resolved_at?->format('M j, g:i a') ?? '–' }}</td>
                 </tr>
             @endforeach
             </tbody>
@@ -47,4 +48,5 @@
         {{ $history->links() }}
     @endif
 </section>
+</div>
 @endsection

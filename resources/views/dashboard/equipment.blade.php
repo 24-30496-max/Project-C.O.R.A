@@ -6,7 +6,7 @@
 @php($canSend = $dev['exists'] && $dev['online'] && ! $dev['emergency_locked'])
 
 @section('content')
-<div id="live" data-url="{{ route('dashboard.api.latest') }}" data-temp-unit="c">
+<div id="live" class="cmd" data-url="{{ route('dashboard.api.latest') }}" data-temp-unit="c">
     <div class="page-head">
         <h1>Equipment</h1>
         <p>Override the greenhouse's automatic rules. A command reaches the controller on its next report, usually within seconds, and the rules take over again afterwards.</p>
@@ -18,7 +18,7 @@
         <p class="flash flash-error">Commands are paused: @if (! $dev['exists']) no controller has connected yet. @elseif (! $dev['online']) the controller is offline. @else the emergency stop is engaged. @endif</p>
     @endunless
 
-    <div class="equip-grid">
+    <div class="equip-grid cmd-block">
         @foreach ($snapshot['equipment'] as $e)
             <div class="equip" data-equip="{{ $e['key'] }}">
                 <h3>{{ $e['label'] }}</h3>
@@ -40,7 +40,7 @@
         @endforeach
     </div>
 
-    <section class="danger-zone mt-4" aria-labelledby="stop-h">
+    <section class="danger-zone cmd-block" aria-labelledby="stop-h">
         <h2 id="stop-h">Emergency stop</h2>
         <p class="mt-1 maxw-m">Stops the pump, fans, humidifier and grow lights and closes the mesh cover. This is a software stop. For a real power cut-off, use the physical emergency switch.</p>
         <div class="form-actions">
@@ -62,9 +62,9 @@
         @endcannot
     </section>
 
-    <div class="grid grid-2 mt-4">
+    <div class="grid grid-2 cmd-block">
         <section aria-labelledby="ev-h">
-            <h2 id="ev-h" class="mb-2">Recent changes</h2>
+            <div class="section-head"><h2 id="ev-h">Recent changes</h2></div>
             @if ($events->isEmpty())
                 <p class="empty">No equipment changes recorded yet.</p>
             @else
@@ -84,7 +84,7 @@
             @endif
         </section>
         <section aria-labelledby="cmd-h">
-            <h2 id="cmd-h" class="mb-2">Recent commands</h2>
+            <div class="section-head"><h2 id="cmd-h">Recent commands</h2></div>
             @if ($commands->isEmpty())
                 <p class="empty">No commands sent yet.</p>
             @else
