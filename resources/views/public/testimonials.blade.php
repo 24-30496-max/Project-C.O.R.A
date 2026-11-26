@@ -10,9 +10,11 @@
     </div>
 
     <div class="grid grid-2">
-        @foreach ($testimonials as $t)
+        @forelse ($testimonials as $t)
             @include('public.testimonial-card', ['t' => $t])
-        @endforeach
+        @empty
+            <p class="empty">No testimonials have been published yet.</p>
+        @endforelse
     </div>
 
     <section class="mt-4 maxw-m" aria-labelledby="share-h">

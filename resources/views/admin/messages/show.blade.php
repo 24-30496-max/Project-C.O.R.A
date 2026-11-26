@@ -3,7 +3,8 @@
 
 @section('content')
 <div class="page-head"><h1>{{ $message->subject }}</h1>
-    <p>From <strong>{{ $message->name }}</strong> · {{ $message->created_at->format('M j, Y g:i a') }} · {{ \App\Models\ContactMessage::TYPES[$message->type] ?? $message->type }}</p></div>
+    <p>From <strong>{{ $message->name }}</strong> (<a href="mailto:{{ $message->email }}">{{ $message->email }}</a>) · {{ $message->created_at->format('M j, Y g:i a') }} · {{ \App\Models\ContactMessage::TYPES[$message->type] ?? $message->type }}
+        <span class="chip @if ($message->status === 'new') chip-warn @elseif ($message->status === 'replied') chip-ok @else chip-mute @endif">{{ ucfirst($message->status) }}</span></p></div>
 
 <article class="card maxw-m">
     <p class="pre-wrap">{{ $message->message }}</p>

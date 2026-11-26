@@ -12,7 +12,7 @@
     <form class="cluster mb-2" method="get" action="{{ route('articles.index') }}" role="search">
         @if ($category)<input type="hidden" name="category" value="{{ $category }}">@endif
         <label class="visually-hidden" for="q">Search articles</label>
-        <input id="q" type="text" name="q" value="{{ $search }}" placeholder="Search articles" class="maxw-s">
+        <input id="q" type="search" name="q" value="{{ $search }}" placeholder="Search articles" class="maxw-s">
         <button class="btn btn-primary" type="submit">Search</button>
         @if ($search !== '')<a href="{{ route('articles.index', array_filter(['category' => $category])) }}">Clear search</a>@endif
     </form>

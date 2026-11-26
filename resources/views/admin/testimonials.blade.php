@@ -12,9 +12,9 @@
     <article class="card">
         <p class="cluster">
             <strong>{{ $t->name }}</strong>@if ($t->role_title)<span class="muted">{{ $t->role_title }}</span>@endif
-            <span class="chip @if ($t->status === 'pending') chip-warn @elseif ($t->status === 'rejected') chip-bad @endif">{{ ucfirst($t->status) }}</span>
+            <span class="chip @if ($t->status === 'pending') chip-warn @elseif ($t->status === 'rejected') chip-bad @else chip-ok @endif">{{ ucfirst($t->status) }}</span>
             @if ($t->is_sample)<span class="chip chip-sample">Sample</span>@endif
-            @if (! $t->is_sample)<span class="chip @unless ($t->consent_given) chip-bad @endunless">{{ $t->consent_given ? 'Permission given' : 'No permission recorded' }}</span>@endif
+            @if (! $t->is_sample)<span class="chip @if ($t->consent_given) chip-ok @else chip-bad @endif">{{ $t->consent_given ? 'Permission given' : 'No permission recorded' }}</span>@endif
         </p>
         <p class="mt-1">{{ $t->body }}</p>
         <div class="cluster mt-2">

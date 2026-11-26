@@ -24,7 +24,7 @@
             <td>{{ $l->number_masked }}</td>
             <td>{{ $l->user?->name ?? '–' }}</td>
             <td>{{ $l->kind === 'test' ? 'Test message' : ($l->alert_code ?? 'Alert') }}</td>
-            <td><span class="chip @if ($l->status === 'failed') chip-bad @elseif ($l->status === 'skipped') chip-mute @endif">{{ ucfirst($l->status) }}</span>@if ($l->error)<div class="small muted">{{ $l->error }}</div>@endif</td>
+            <td><span class="chip @if ($l->status === 'failed') chip-bad @elseif ($l->status === 'skipped') chip-mute @else chip-ok @endif">{{ ucfirst($l->status) }}</span>@if ($l->error)<div class="small muted">{{ $l->error }}</div>@endif</td>
         </tr>
     @empty
         <tr><td colspan="5">No messages yet.</td></tr>

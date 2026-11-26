@@ -14,7 +14,7 @@
         <tr>
             <td><a href="{{ route('articles.show', $a) }}">{{ $a->title }}</a></td>
             <td>{{ $a->category }}</td>
-            <td><span class="chip @unless ($a->is_published) chip-mute @endunless">{{ $a->is_published ? 'Published' : 'Draft' }}</span></td>
+            <td><span class="chip @if ($a->is_published) chip-ok @else chip-mute @endif">{{ $a->is_published ? 'Published' : 'Draft' }}</span></td>
             <td class="nowrap">{{ $a->published_at?->format('M j, Y') ?? '–' }}</td>
             <td class="nowrap">
                 <a class="btn btn-sm" href="{{ route('admin.articles.edit', $a) }}">Edit</a>

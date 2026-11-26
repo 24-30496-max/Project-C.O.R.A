@@ -13,7 +13,7 @@
             <td><a href="{{ route('admin.messages.show', $m) }}">{{ \Illuminate\Support\Str::limit($m->subject, 60) }}</a></td>
             <td>{{ \App\Models\ContactMessage::TYPES[$m->type] ?? $m->type }}</td>
             <td class="nowrap">{{ $m->created_at->diffForHumans() }}</td>
-            <td><span class="chip @if ($m->status === 'new') chip-warn @elseif ($m->status === 'replied') @else chip-mute @endif">{{ ucfirst($m->status) }}</span></td>
+            <td><span class="chip @if ($m->status === 'new') chip-warn @elseif ($m->status === 'replied') chip-ok @else chip-mute @endif">{{ ucfirst($m->status) }}</span></td>
         </tr>
     @empty
         <tr><td colspan="5">No messages yet.</td></tr>
