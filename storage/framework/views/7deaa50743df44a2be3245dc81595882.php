@@ -29,7 +29,7 @@
     <div class="cx-step-panels">
         <?php $__currentLoopData = $steps; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $i => [$title, $timing, $endpoint, $explain, $json]): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
             <div class="cx-step-panel" data-step-panel role="tabpanel">
-                <p class="cx-kicker">Step <?php echo e($i + 1); ?> · <?php echo e($timing); ?></p>
+                <p class="cx-step-meta">Step <?php echo e($i + 1); ?> of <?php echo e(count($steps)); ?>, <?php echo e($timing); ?></p>
                 <h3><?php echo e($endpoint); ?></h3>
                 <p class="mt-1"><?php echo e($explain); ?></p>
                 <pre class="pre mt-2"><?php echo e($json); ?></pre>

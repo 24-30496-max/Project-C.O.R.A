@@ -26,7 +26,7 @@
 ?>
 <div class="cx-hw-groups">
     <div>
-        <h3>5 sensor modules · 6 parameters</h3>
+        <h3>5 sensor modules, 6 parameters</h3>
         <div class="cx-hw-grid mt-2">
             <?php $__currentLoopData = $sensors; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as [$name, $sub, $tag, $points]): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                 <?php echo $__env->make('partials.home.hw-card', ['name' => $name, 'sub' => $sub, 'tag' => $tag, 'points' => $points, 'kind' => 'sensor'], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>

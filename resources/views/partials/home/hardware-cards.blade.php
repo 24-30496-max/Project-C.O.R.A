@@ -26,7 +26,7 @@
 @endphp
 <div class="cx-hw-groups">
     <div>
-        <h3>5 sensor modules · 6 parameters</h3>
+        <h3>5 sensor modules, 6 parameters</h3>
         <div class="cx-hw-grid mt-2">
             @foreach ($sensors as [$name, $sub, $tag, $points])
                 @include('partials.home.hw-card', ['name' => $name, 'sub' => $sub, 'tag' => $tag, 'points' => $points, 'kind' => 'sensor'])

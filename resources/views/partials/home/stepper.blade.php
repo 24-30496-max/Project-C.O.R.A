@@ -29,7 +29,7 @@
     <div class="cx-step-panels">
         @foreach ($steps as $i => [$title, $timing, $endpoint, $explain, $json])
             <div class="cx-step-panel" data-step-panel role="tabpanel">
-                <p class="cx-kicker">Step {{ $i + 1 }} · {{ $timing }}</p>
+                <p class="cx-step-meta">Step {{ $i + 1 }} of {{ count($steps) }}, {{ $timing }}</p>
                 <h3>{{ $endpoint }}</h3>
                 <p class="mt-1">{{ $explain }}</p>
                 <pre class="pre mt-2">{{ $json }}</pre>

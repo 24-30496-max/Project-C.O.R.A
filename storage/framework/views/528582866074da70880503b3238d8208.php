@@ -1,14 +1,13 @@
 <?php $__env->startSection('title', config('greenhouse.tagline')); ?>
 
 <?php $__env->startPush('head'); ?>
-    <link rel="stylesheet" href="<?php echo e(asset('css/home.css')); ?>">
     <script src="<?php echo e(asset('js/home.js')); ?>" defer></script>
 <?php $__env->stopPush(); ?>
 
 <?php $__env->startSection('bare'); ?>
-<section class="hero">
+<section class="hero cora-hero">
     <div class="container hero-grid">
-        <div>
+        <div class="cora-hero-copy">
             <h1><?php echo e(config('greenhouse.tagline')); ?></h1>
             <p class="lede">A smart greenhouse watches a lettuce crop day and night: air, soil, light and water. This site shows what it sees, warns you early, and lets approved staff step in from anywhere on the farm network.</p>
             <div class="cluster">
@@ -21,7 +20,15 @@
                     <?php endif; ?>
                 <?php endif; ?>
             </div>
+            <dl class="cora-cadence">
+                <div><dt>Readings</dt><dd>every 20 s</dd></div>
+                <div><dt>Commands</dt><dd>every 15 s</dd></div>
+                <div><dt>Offline fail-safe</dt><dd>after 45 s</dd></div>
+            </dl>
         </div>
+        <figure class="cora-hero-art">
+            <?php echo $__env->make('partials.greenhouse-art', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+        </figure>
     </div>
 </section>
 
@@ -63,24 +70,6 @@
 </section>
 <?php endif; ?>
 
-<section class="section">
-    <div class="container grid grid-2">
-        <div class="stack">
-            <h2>Why a greenhouse helps end hunger</h2>
-            <p class="lede">SDG 2, Zero Hunger, asks for food that is available all year, for farms that produce more from what they have, and for farming that holds up in a changing climate.</p>
-            <p class="maxw-m">A small greenhouse can help with all three, but only if the grower knows what is happening inside it. Too hot, too dry, or too little water for a few hours can undo weeks of work. Project C.O.R.A. turns that guesswork into readings, warnings and one-tap controls.</p>
-            <p><a href="<?php echo e(route('articles.show', 'what-sdg-2-asks-of-small-farms')); ?>">Read what SDG 2 asks of small farms</a></p>
-        </div>
-        <div class="layers">
-            <div class="layer"><h3>It senses</h3><p>Air temperature and humidity, soil moisture, light, water-tank level and air quality, around the clock.</p></div>
-            <div class="layer"><h3>It decides</h3><p>Simple rules on the controller: water when the coconut coir gets dry, lights on in darkness, mesh cover and misting in heat, fans when air quality changes.</p></div>
-            <div class="layer"><h3>It acts</h3><p>A water pump, three ventilation fans, a misting humidifier, grow lights and a servo-driven retractable mesh cover switch on and off by themselves.</p></div>
-            <div class="layer"><h3>It reports</h3><p>Live readings, history charts and alerts here on the dashboard, with manual override for approved staff.</p></div>
-        </div>
-    </div>
-</section>
-
-
 <section class="section cx-section" id="overview">
     <div class="container">
         <div class="section-head"><h2>System overview and SDG 2 mission</h2></div>
@@ -95,7 +84,7 @@
         </div>
     </div>
     <div class="cx-overview-sdg">
-    <div class="container grid grid-2">
+    <div class="container grid grid-2 cora-sdg">
         <div class="stack">
             <h2>Why a greenhouse helps end hunger</h2>
             <p class="lede">SDG 2, Zero Hunger, asks for food that is available all year, for farms that produce more from what they have, and for farming that holds up in a changing climate.</p>
@@ -191,7 +180,7 @@
 
 <section class="section">
     <div class="container">
-        <div class="card cta">
+        <div class="cta">
             <h2>Running a greenhouse, or learning how?</h2>
             <p class="lede mt-1">Create a free account to comment on articles and share your own experience. Farm staff can ask the owner for dashboard access.</p>
             <div class="cluster mt-2">

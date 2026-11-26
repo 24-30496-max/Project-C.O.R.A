@@ -16,23 +16,20 @@
 ?>
 <section class="section cx-section" id="problem-solution">
     <div class="container">
-        <div class="section-head"><h2>Problem vs. solution</h2></div>
-        <div class="cx-ps-head" aria-hidden="true"><span>Nora's Farm challenge</span><span>Project C.O.R.A. response</span></div>
+        <div class="section-head"><h2>Problem vs. solution</h2><p>Four things that cost Nora's Farm a harvest, and what the system does about each.</p></div>
         <div class="cx-ps-list">
             <?php $__currentLoopData = $pairs; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $i => [$title, $problem, $answer]): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                <div class="cx-ps">
-                    <article class="cx-ps-card cx-ps-problem">
-                        <p class="cx-kicker">Challenge <?php echo e($i + 1); ?></p>
-                        <h3><?php echo e($title); ?></h3>
+                <article class="cx-ps">
+                    <h3 class="cx-ps-title"><?php echo e($title); ?></h3>
+                    <div class="cx-ps-card cx-ps-problem">
+                        <p class="cx-ps-label"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 3 18 17H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 8v4M10 14.5v.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>On the farm</p>
                         <p><?php echo e($problem); ?></p>
-                    </article>
-                    <span class="cx-ps-arrow" aria-hidden="true">&#8594;</span>
-                    <article class="cx-ps-card cx-ps-solution">
-                        <p class="cx-kicker">Automated response</p>
-                        <h3><?php echo e($title); ?></h3>
+                    </div>
+                    <div class="cx-ps-card cx-ps-solution">
+                        <p class="cx-ps-label"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m6.5 10.2 2.4 2.4 4.6-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>What C.O.R.A. does</p>
                         <p><?php echo e($answer); ?></p>
-                    </article>
-                </div>
+                    </div>
+                </article>
             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
         </div>
     </div>

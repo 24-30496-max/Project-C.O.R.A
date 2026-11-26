@@ -1,5 +1,5 @@
 {{-- Visual summary of the Web-to-IoT paths. Presentation attributes only (strict CSP: no inline styles). --}}
-<svg viewBox="0 0 800 390" role="img" aria-labelledby="flow-title flow-desc" font-family="system-ui, sans-serif">
+<svg viewBox="0 0 800 390" role="img" aria-labelledby="flow-title flow-desc" font-family="Instrument Sans, Segoe UI, system-ui, sans-serif">
     <title id="flow-title">How the ESP32-S3, Device API, MySQL, dashboard and SMS gateway communicate</title>
     <desc id="flow-desc">The ESP32-S3 controller posts telemetry to the Laravel Device API every 20 seconds and polls for commands every 15 seconds. The Device API stores readings in MySQL and triggers the Automation Engine, which queues commands. The Alert Service reads MySQL and sends throttled SMS to the Farm Owner through Semaphore. The web dashboard reads and writes through the Dashboard API. An NTP server synchronises the controller clock. If contact is lost for 45 seconds the controller runs its offline fail-safe.</desc>
     <defs>

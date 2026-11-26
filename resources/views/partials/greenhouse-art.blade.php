@@ -60,6 +60,6 @@
     <text class="gh-label" x="646" y="230">Air quality</text><text class="gh-label-sub" x="646" y="248">MQ-135 sensor</text>
     <text class="gh-label" x="646" y="276">Exhaust fan</text><text class="gh-label-sub" x="646" y="294">air out</text>
     <path class="gh-lead" d="M587 318 L610 308 H636"/>
-    <text class="gh-label" x="646" y="312">Misting humidifier</text>
+    <text class="gh-label" x="646" y="312">Misting</text><text class="gh-label-sub" x="646" y="328">humidifier</text>
     <text class="gh-label" x="560" y="418">Water tank, pump and level sensor</text>
 </svg>

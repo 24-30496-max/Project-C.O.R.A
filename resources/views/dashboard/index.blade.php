@@ -22,7 +22,7 @@
 @endphp
 
 @section('content')
-<div id="live" data-url="{{ route('dashboard.api.latest') }}" data-temp-unit="{{ $unit }}">
+<div id="live" class="cmd" data-url="{{ route('dashboard.api.latest') }}" data-temp-unit="{{ $unit }}">
     <div class="page-head">
         <h1>Live readings</h1>
         <p>What the greenhouse sees right now. This page updates by itself every few seconds.</p>
@@ -30,7 +30,7 @@
 
     @include('dashboard._status')
 
-    <section aria-labelledby="alerts-h" class="mb-2">
+    <section aria-labelledby="alerts-h" class="cmd-block">
         <div class="section-head"><h2 id="alerts-h">Active alerts</h2><a href="{{ route('dashboard.alerts') }}">Alert history</a></div>
         <div id="alert-list">
             @forelse ($snapshot['alerts'] as $a)
@@ -43,14 +43,14 @@
         </div>
     </section>
 
-    <section aria-labelledby="metrics-h">
-        <h2 id="metrics-h" class="mb-2">Sensors</h2>
+    <section aria-labelledby="metrics-h" class="cmd-block">
+        <div class="section-head"><h2 id="metrics-h">Sensors</h2><p class="cmd-legend" aria-hidden="true"><span class="status status-ok">In range</span><span class="status status-warn">Out of range</span><span class="status status-crit">Critical</span></p></div>
         <div class="metric-grid">
             @foreach ($snapshot['metrics'] as $m)
                 <article class="metric" data-metric="{{ $m['key'] }}" data-status="{{ $m['status'] }}">
                     <header>
                         <h3>{{ $m['label'] }}</h3>
-                        <span data-chip class="chip @if (in_array($m['status'], ['low', 'high'])) chip-warn @elseif ($m['status'] !== 'ok') chip-mute @endif">{{ $m['status_text'] }}</span>
+                        <span data-chip class="chip @if ($m['status'] === 'ok') chip-ok @elseif (in_array($m['status'], ['low', 'high'])) chip-warn @elseif ($m['status'] === 'critical') chip-bad @else chip-mute @endif">{{ $m['status_text'] }}</span>
                     </header>
                     <p class="value"><span data-v>{{ $fmt($m) }}</span><span class="unit" data-u>{{ $m['value'] === null ? '' : $unitOf($m) }}</span></p>
                     <div class="strip" aria-hidden="true">
@@ -72,7 +72,7 @@
         </div>
     </section>
 
-    <section aria-labelledby="equip-h" class="mt-4">
+    <section aria-labelledby="equip-h" class="cmd-block">
         <div class="section-head"><h2 id="equip-h">Equipment</h2><a class="btn btn-sm" href="{{ route('dashboard.equipment') }}">Control equipment</a></div>
         <div class="equip-grid">
             @foreach ($snapshot['equipment'] as $e)
