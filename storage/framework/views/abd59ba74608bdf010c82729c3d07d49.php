@@ -1,0 +1,55 @@
+<?php $__env->startSection('title', 'Alerts'); ?>
+
+<?php $__env->startSection('content'); ?>
+<div class="cmd">
+<div class="page-head">
+    <h1>Alerts</h1>
+    <p>An alert opens when a reading leaves its target range and closes by itself when the reading recovers.</p>
+</div>
+
+<section aria-labelledby="open-h" class="cmd-block">
+    <div class="section-head"><h2 id="open-h">Active now</h2></div>
+    <?php $__empty_1 = true; $__currentLoopData = $open; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $a): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+        <div class="alert-row <?php echo e($a->severity); ?>">
+            <div>
+                <span class="title"><?php echo e($a->message); ?></span>
+                <div class="small"><?php echo e($a->detail); ?> · opened <?php echo e($a->opened_at->diffForHumans()); ?>
+
+                    <?php if($a->acknowledged_at): ?> · acknowledged by <?php echo e($a->acknowledger?->name ?? 'staff'); ?> <?php endif; ?>
+                </div>
+            </div>
+            <?php if (! ($a->acknowledged_at)): ?>
+                <form method="post" action="<?php echo e(route('dashboard.alerts.acknowledge', $a)); ?>"><?php echo csrf_field(); ?> <button class="btn btn-sm" type="submit">Acknowledge</button></form>
+            <?php endif; ?>
+        </div>
+    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
+        <p class="empty">No active alerts. Everything is within its target range.</p>
+    <?php endif; ?>
+</section>
+
+<section aria-labelledby="past-h" class="cmd-block">
+    <div class="section-head"><h2 id="past-h">Resolved</h2></div>
+    <?php if($history->isEmpty()): ?>
+        <p class="empty">Resolved alerts will be listed here.</p>
+    <?php else: ?>
+        <div class="table-wrap"><table class="data">
+            <thead><tr><th>Alert</th><th>Details</th><th>Opened</th><th>Resolved</th></tr></thead>
+            <tbody>
+            <?php $__currentLoopData = $history; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $a): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                <tr>
+                    <td><span class="chip <?php if($a->severity === 'critical'): ?> chip-bad <?php else: ?> chip-warn <?php endif; ?>"><?php echo e($a->message); ?></span></td>
+                    <td><?php echo e($a->detail); ?></td>
+                    <td class="nowrap"><?php echo e($a->opened_at->format('M j, g:i a')); ?></td>
+                    <td class="nowrap"><?php echo e($a->resolved_at?->format('M j, g:i a') ?? '–'); ?></td>
+                </tr>
+            <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+            </tbody>
+        </table></div>
+        <?php echo e($history->links()); ?>
+
+    <?php endif; ?>
+</section>
+</div>
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\Users\Drey\Desktop\greenhouse-web-batch1-3\greenhouse-web\resources\views/dashboard/alerts.blade.php ENDPATH**/ ?>

@@ -11,7 +11,7 @@
     <form class="cluster mb-2" method="get" action="<?php echo e(route('articles.index')); ?>" role="search">
         <?php if($category): ?><input type="hidden" name="category" value="<?php echo e($category); ?>"><?php endif; ?>
         <label class="visually-hidden" for="q">Search articles</label>
-        <input id="q" type="text" name="q" value="<?php echo e($search); ?>" placeholder="Search articles" class="maxw-s">
+        <input id="q" type="search" name="q" value="<?php echo e($search); ?>" placeholder="Search articles" class="maxw-s">
         <button class="btn btn-primary" type="submit">Search</button>
         <?php if($search !== ''): ?><a href="<?php echo e(route('articles.index', array_filter(['category' => $category]))); ?>">Clear search</a><?php endif; ?>
     </form>

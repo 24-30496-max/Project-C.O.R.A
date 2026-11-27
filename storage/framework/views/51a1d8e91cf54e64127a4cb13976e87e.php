@@ -1,5 +1,5 @@
 <?php if(session('status')): ?>
-    <div class="flash" role="status"><?php echo e(session('status')); ?></div>
+    <div class="flash flash-ok" role="status"><?php echo e(session('status')); ?></div>
 <?php endif; ?>
 <?php if(session('error')): ?>
     <div class="flash flash-error" role="alert"><?php echo e(session('error')); ?></div>
