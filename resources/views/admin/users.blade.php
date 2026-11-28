@@ -25,7 +25,12 @@
             </td>
             <td>
                 <input type="hidden" name="is_approved" value="0" form="{{ $fid }}">
-                <div class="check"><input id="ap-{{ $u->id }}" type="checkbox" name="is_approved" value="1" form="{{ $fid }}" @checked($u->is_approved)><label for="ap-{{ $u->id }}">Approved</label></div>
+                <label for="ap-{{ $u->id }}" class="inline-flex min-h-9 items-center gap-2.5 cursor-pointer select-none whitespace-nowrap">
+                    <input id="ap-{{ $u->id }}" type="checkbox" name="is_approved" value="1" form="{{ $fid }}" @checked($u->is_approved) class="peer sr-only">
+                    <span aria-hidden="true" class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-gray-300 transition-colors peer-checked:bg-emerald-700 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-emerald-700 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>
+                    <span class="hidden peer-checked:inline text-sm font-semibold text-emerald-800">Approved</span>
+                    <span class="inline peer-checked:hidden text-sm font-medium text-gray-600">No access</span>
+                </label>
             </td>
             <td>
                 <form id="{{ $fid }}" method="post" action="{{ route('admin.users.update', $u) }}">@csrf @method('PATCH')<button class="btn btn-sm" type="submit">Save</button></form>

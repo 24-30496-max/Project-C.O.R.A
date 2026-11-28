@@ -139,7 +139,15 @@ class DashboardController extends Controller
 
     public function targets(): View
     {
-        return view('dashboard.targets', ['ranges' => TargetRange::orderBy('id')->get()]);
+        $device = Device::current();
+        $latestReading = $device
+            ? SensorReading::where('device_id', $device->id)->orderByDesc('recorded_at')->first()
+            : null;
+
+        return view('dashboard.targets', [
+            'ranges' => TargetRange::orderBy('id')->get(),
+            'latestReading' => $latestReading,
+        ]);
     }
 
     public function updateTargets(Request $request): RedirectResponse

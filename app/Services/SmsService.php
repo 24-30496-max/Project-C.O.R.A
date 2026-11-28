@@ -11,16 +11,16 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * SMS Gateway client (Semaphore).
+ * SMS Gateway client (TextBee).
  * - The API key is read from .env only. Full phone numbers are never logged (only a masked form).
  * - Sending never throws into the request: failures are written to sms_logs.
- * - Semaphore silently drops messages that start with "TEST", so messages here never do.
+ * - Messages starting with "TEST" are skipped so test prefixes are not sent accidentally.
  */
 class SmsService
 {
     public function enabled(): bool
     {
-        return (bool) config('services.semaphore.enabled') && filled(config('services.semaphore.key'));
+        return (bool) config('services.textbee.enabled') && filled(config('services.textbee.key'));
     }
 
     /** Accepts 09171234567, +639171234567 or 639171234567. Returns 639171234567 or null. */
@@ -42,7 +42,7 @@ class SmsService
 
     /**
      * Sends the alert SMS to the Farm Owner only. Called while the alert is open: it stops after $maxRepeats
-     * messages (alerts.sms_sent_count) and waits services.semaphore.repeat_minutes between repeats.
+     * messages (alerts.sms_sent_count) and waits services.textbee.repeat_minutes between repeats.
      * The counter starts again with the next alert, because a resolved alert is never reopened.
      */
     public function notifyAlert(Alert $alert, int $maxRepeats = 5): int
@@ -52,13 +52,15 @@ class SmsService
         }
 
         if ($alert->sms_sent_count > 0) {
-            $gap = (int) config('services.semaphore.repeat_minutes');
-            $recent = SmsLog::where('alert_code', $alert->code)->where('kind', 'alert')->where('status', 'sent')
-                ->where('created_at', '>=', max($alert->opened_at, now()->subMinutes($gap)))->exists();
+            $gap = (int) config('services.textbee.repeat_minutes');
+            if ($gap > 0) {
+                $recent = SmsLog::where('alert_code', $alert->code)->where('kind', 'alert')->where('status', 'sent')
+                    ->where('created_at', '>=', max($alert->opened_at, now()->subMinutes($gap)))->exists();
 
-            if ($recent) {
-                return 0;
-            }
+                if ($recent) {
+                    return 0;
+                }
+            }   
         }
 
         $text = $this->alertText($alert);
@@ -108,22 +110,26 @@ class SmsService
         }
 
         if (str_starts_with(strtoupper(ltrim($message)), 'TEST')) {
-            $log('skipped', null, 'Semaphore drops messages that start with TEST');
+            $log('skipped', null, 'Skipped message starting with TEST');
 
             return false;
         }
 
         try {
-            $payload = [
-                'apikey' => config('services.semaphore.key'),
-                'number' => $number,
-                'message' => Str::limit($message, 300, ''),
-            ];
-            if (filled(config('services.semaphore.sender'))) {
-                $payload['sendername'] = config('services.semaphore.sender');
-            }
+            $base = rtrim((string) config('services.textbee.endpoint', 'https://api.textbee.dev/api/v1/gateway/send-sms'), '/');
+            $deviceId = config('services.textbee.device_id');
+            $url = filled($deviceId)
+                ? preg_replace('#/send-sms$#', '', $base).'/devices/'.urlencode((string) $deviceId).'/send-sms'
+                : $base;
 
-            $response = Http::asForm()->timeout(8)->post(config('services.semaphore.endpoint'), $payload);
+            $recipient = str_starts_with($number, '+') ? $number : '+'.$number;
+
+            $response = Http::withHeaders([
+                'x-api-key' => (string) config('services.textbee.key'),
+            ])->asJson()->timeout(8)->post($url, [
+                'recipients' => [$recipient],
+                'message' => Str::limit($message, 300, ''),
+            ]);
 
             if (! $response->successful()) {
                 $log('failed', null, 'Gateway answered HTTP '.$response->status());
@@ -131,8 +137,8 @@ class SmsService
                 return false;
             }
 
-            $first = $response->json(0) ?? [];
-            $log('sent', isset($first['message_id']) ? (string) $first['message_id'] : null);
+            $batchId = $response->json('data.smsBatchId');
+            $log('sent', filled($batchId) ? (string) $batchId : null);
 
             return true;
         } catch (Throwable $e) {

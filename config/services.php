@@ -28,12 +28,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
-    // SMS Gateway (Semaphore, semaphore.co). Credentials only in .env, never in files that are committed.
-    'semaphore' => [
+    // SMS Gateway (TextBee, textbee.dev). Credentials only in .env, never in files that are committed.
+    'textbee' => [
         'enabled' => (bool) env('SMS_ALERTS_ENABLED', false),
-        'key' => env('SEMAPHORE_API_KEY'),
-        'sender' => env('SEMAPHORE_SENDER'),
-        'endpoint' => 'https://api.semaphore.co/api/v4/messages',
+        'key' => env('TEXTBEE_API_KEY'),
+        'device_id' => env('TEXTBEE_DEVICE_ID'),
+        'endpoint' => 'https://api.textbee.dev/api/v1/gateway/send-sms',
         // Minimum gap between repeats of the same alert. The repeat cap is target_ranges.max_alert_repeats.
         'repeat_minutes' => (int) env('SMS_REPEAT_MINUTES', 5),
     ],

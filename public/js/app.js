@@ -60,4 +60,34 @@
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { report(); } });
     window.addEventListener('pagehide', report);
   }
+
+  // Target ranges: live card calibration state & summary count
+  var targetsForm = document.querySelector('[data-targets-form]');
+  if (targetsForm) {
+    var summary = targetsForm.querySelector('[data-cal-summary]');
+    var countEl = targetsForm.querySelector('[data-cal-count]');
+    var toggles = targetsForm.querySelectorAll('[data-cal-toggle]');
+
+    var syncCalibration = function () {
+      var checked = 0;
+      toggles.forEach(function (input) {
+        var card = input.closest('[data-range-card]');
+        if (input.checked) { checked += 1; }
+        if (card) {
+          card.classList.toggle('is-calibrated', input.checked);
+          card.classList.toggle('is-uncalibrated', !input.checked);
+        }
+      });
+      if (countEl) { countEl.textContent = checked + ' of ' + toggles.length + ' calibrated'; }
+      if (summary) {
+        var allCalibrated = toggles.length > 0 && checked === toggles.length;
+        summary.classList.toggle('chip-ok', allCalibrated);
+        summary.classList.toggle('chip-warn', !allCalibrated);
+      }
+    };
+
+    targetsForm.addEventListener('change', function (e) {
+      if (e.target && e.target.matches('[data-cal-toggle]')) { syncCalibration(); }
+    });
+  }
 })();

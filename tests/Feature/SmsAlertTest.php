@@ -21,8 +21,19 @@ class SmsAlertTest extends TestCase
     {
         parent::setUp();
         $this->seed(\Database\Seeders\GreenhouseSeeder::class);
-        config(['services.semaphore.enabled' => true, 'services.semaphore.key' => 'fake-key-for-tests', 'services.semaphore.sender' => 'SmartGreen']);
-        Http::fake(['api.semaphore.co/*' => fn () => Http::response([['message_id' => 12345, 'status' => 'Queued']], $this->gatewayStatus)]);
+        config([
+            'services.textbee.enabled' => true,
+            'services.textbee.key' => 'fake-key-for-tests',
+            'services.textbee.device_id' => null,
+        ]);
+        Http::fake([
+            'api.textbee.dev/*' => fn () => Http::response([
+                'data' => [
+                    'success' => true,
+                    'smsBatchId' => 'batch-12345',
+                ],
+            ], $this->gatewayStatus),
+        ]);
     }
 
     private function report(float $temp, bool $simulator = false): void
@@ -56,9 +67,25 @@ class SmsAlertTest extends TestCase
         $this->report(31.5);
 
         Http::assertSentCount(2);
-        Http::assertSent(fn ($request) => str_contains($request['message'], 'WARNING: TEMP HIGH') && ! str_starts_with(strtoupper($request['message']), 'TEST') && $request['sendername'] === 'SmartGreen');
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.textbee.dev/api/v1/gateway/send-sms'
+            && $request->hasHeader('x-api-key', 'fake-key-for-tests')
+            && $request['recipients'] === ['+639171234567']
+            && str_contains($request['message'], 'WARNING: TEMP HIGH')
+            && ! str_starts_with(strtoupper($request['message']), 'TEST'));
         $this->assertDatabaseCount('sms_logs', 2);
-        $this->assertDatabaseHas('sms_logs', ['status' => 'sent', 'provider_id' => '12345']);
+        $this->assertDatabaseHas('sms_logs', ['status' => 'sent', 'provider_id' => 'batch-12345']);
+    }
+
+    public function test_device_id_routes_to_device_specific_endpoint(): void
+    {
+        config(['services.textbee.device_id' => 'device-abc123']);
+        $this->subscriber();
+
+        $this->report(31.5);
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.textbee.dev/api/v1/gateway/devices/device-abc123/send-sms'
+            && $request->hasHeader('x-api-key', 'fake-key-for-tests')
+            && $request['recipients'] === ['+639171234567']);
     }
 
     public function test_the_same_alert_does_not_repeat_the_sms(): void
@@ -75,7 +102,7 @@ class SmsAlertTest extends TestCase
 
     public function test_sms_repeats_up_to_the_limit_then_stops_and_resets_with_a_new_alert(): void
     {
-        config(['services.semaphore.repeat_minutes' => 0]);
+        config(['services.textbee.repeat_minutes' => 0]);
         $this->subscriber();
 
         foreach (range(1, 7) as $i) {
@@ -113,7 +140,7 @@ class SmsAlertTest extends TestCase
 
     public function test_nothing_is_sent_when_sms_is_switched_off(): void
     {
-        config(['services.semaphore.enabled' => false]);
+        config(['services.textbee.enabled' => false]);
         $this->subscriber();
 
         $this->report(33.0);

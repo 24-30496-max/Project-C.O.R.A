@@ -24,7 +24,12 @@
             </td>
             <td>
                 <input type="hidden" name="is_approved" value="0" form="<?php echo e($fid); ?>">
-                <div class="check"><input id="ap-<?php echo e($u->id); ?>" type="checkbox" name="is_approved" value="1" form="<?php echo e($fid); ?>" <?php if($u->is_approved): echo 'checked'; endif; ?>><label for="ap-<?php echo e($u->id); ?>">Approved</label></div>
+                <label for="ap-<?php echo e($u->id); ?>" class="inline-flex min-h-9 items-center gap-2.5 cursor-pointer select-none whitespace-nowrap">
+                    <input id="ap-<?php echo e($u->id); ?>" type="checkbox" name="is_approved" value="1" form="<?php echo e($fid); ?>" <?php if($u->is_approved): echo 'checked'; endif; ?> class="peer sr-only">
+                    <span aria-hidden="true" class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-gray-300 transition-colors peer-checked:bg-emerald-700 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-emerald-700 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>
+                    <span class="hidden peer-checked:inline text-sm font-semibold text-emerald-800">Approved</span>
+                    <span class="inline peer-checked:hidden text-sm font-medium text-gray-600">No access</span>
+                </label>
             </td>
             <td>
                 <form id="<?php echo e($fid); ?>" method="post" action="<?php echo e(route('admin.users.update', $u)); ?>"><?php echo csrf_field(); ?> <?php echo method_field('PATCH'); ?><button class="btn btn-sm" type="submit">Save</button></form>

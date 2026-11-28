@@ -1,6 +1,9 @@
 @extends('layouts.app')
 @section('title', 'Live readings')
-@push('head')<script src="{{ asset('js/dashboard.js') }}" defer></script>@endpush
+@push('head')
+<script src="{{ asset('js/vendor/echarts.min.js') }}" defer></script>
+<script src="{{ asset('js/dashboard.js') }}" defer></script>
+@endpush
 
 @php
     $f = $unit === 'f';
@@ -22,10 +25,12 @@
 @endphp
 
 @section('content')
-<div id="live" class="cmd" data-url="{{ route('dashboard.api.latest') }}" data-temp-unit="{{ $unit }}">
+<div id="live" class="cmd" data-url="{{ route('dashboard.api.latest') }}" data-temp-unit="{{ $unit }}" data-initial-metrics="{{ json_encode($snapshot['metrics']) }}">
     <div class="page-head">
-        <h1>Live readings</h1>
-        <p>What the greenhouse sees right now. This page updates by itself every few seconds.</p>
+        <div>
+            <h1>Live readings</h1>
+            <p>What the greenhouse sees right now. This page updates by itself every few seconds.</p>
+        </div>
     </div>
 
     @include('dashboard._status')
@@ -53,13 +58,8 @@
                         <span data-chip class="chip @if ($m['status'] === 'ok') chip-ok @elseif (in_array($m['status'], ['low', 'high'])) chip-warn @elseif ($m['status'] === 'critical') chip-bad @else chip-mute @endif">{{ $m['status_text'] }}</span>
                     </header>
                     <p class="value"><span data-v>{{ $fmt($m) }}</span><span class="unit" data-u>{{ $m['value'] === null ? '' : $unitOf($m) }}</span></p>
-                    <div class="strip" aria-hidden="true">
-                        @if ($m['min'] !== null || $m['max'] !== null)
-                            @php($a = $m['min'] !== null ? $pos($m, $m['min']) : 0)
-                            @php($b = $m['max'] !== null ? $pos($m, $m['max']) : 100)
-                            <span class="band" data-band="{{ round($a, 1) }}:{{ round($b - $a, 1) }}"></span>
-                        @endif
-                        <span class="marker" data-marker @if ($m['value'] === null) hidden @endif></span>
+                    <div class="metric-chart-wrap">
+                        <div class="metric-chart" data-chart="{{ $m['key'] }}" aria-hidden="true"></div>
                     </div>
                     <p class="strip-legend">
                         <span>@if ($m['min'] !== null){{ $m['key'] === 'temperature_c' && $f ? round($m['min'] * 9 / 5 + 32, 1) : rtrim(rtrim(number_format($m['min'], 1), '0'), '.') }}@else&nbsp;@endif</span>

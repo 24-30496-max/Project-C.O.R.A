@@ -101,8 +101,44 @@
 </div>
 </section>
 
+</section>
+
+<section id="prototype-3d" class="cx-section cx-3d-band">
+    <div class="container">
+        <div class="cx-3d-head">
+            <div>
+                <p class="cx-kicker cx-kicker-light">Interactive Hardware Twin</p>
+                <h2>Explore the greenhouse in 3D</h2>
+            </div>
+            <p class="cx-3d-sub">
+                Drag to orbit, scroll to zoom, and inspect how the sensor array, water reservoir, and relay controller connect on the board.
+            </p>
+        </div>
+
+        <div class="cx-3d-stage">
+            <iframe
+                title="Project C.O.R.A. 3D Greenhouse Prototype"
+                src="https://sketchfab.com/models/2b23378b131d43138c812706a772f6c0/embed?autostart=0&ui_theme=dark&ui_infos=0&ui_watermark=0&ui_help=0&ui_settings=0&ui_inspector=0"
+                allow="autoplay; fullscreen; xr-spatial-tracking"
+                xr-spatial-tracking
+                execution-while-out-of-viewport
+                execution-while-not-rendered
+                web-share
+                loading="lazy">
+            </iframe>
+        </div>
+
+        <div class="cx-3d-controls" aria-label="Viewer controls hint">
+            <span><strong>Left-click + drag:</strong> Orbit</span>
+            <span><strong>Right-click + drag:</strong> Pan</span>
+            <span><strong>Scroll / Pinch:</strong> Zoom</span>
+        </div>
+    </div>
+</section>
+
 <?php echo $__env->make('partials.home.client-spotlight', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 <?php echo $__env->make('partials.home.problem-solution', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+<?php echo $__env->make('partials.home.objectives', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 
 <section class="section cx-section" id="integration">
     <div class="container">
@@ -111,10 +147,13 @@
 
         <div class="mt-3"><?php echo $__env->make('partials.home.snapshot', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
 
-        <div class="grid grid-2 mt-4">
-            <?php echo $__env->make('partials.showcase.four-tier', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
-            <div class="card"><?php echo $__env->make('partials.showcase.integration-flow', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
-        </div>
+        <h3 class="mt-4">System architecture</h3>
+        <p class="muted maxw-m">Presentation, Application, Data, and Field tiers across the farm local network.</p>
+        <div class="mt-2"><?php echo $__env->make('partials.showcase.four-tier', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
+
+        <h3 class="mt-4">System integration &amp; data flow</h3>
+        <p class="muted maxw-m">How the ESP32-S3 controller, PHP/Laravel backend, MySQL database, dashboard, clock, and SMS/Email gateway exchange data.</p>
+        <div class="card mt-2"><?php echo $__env->make('partials.showcase.integration-flow', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
 
         <h3 class="mt-4">Follow one reading through the system</h3>
         <div class="mt-2"><?php echo $__env->make('partials.home.stepper', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>

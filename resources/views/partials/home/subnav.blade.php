@@ -5,6 +5,7 @@
                 'overview' => 'Overview',
                 'client-profile' => 'Client Profile',
                 'problem-solution' => 'Problem & Solution',
+                'objectives' => 'Objectives',
                 'integration' => 'Web-to-IoT Integration',
                 'hardware' => 'Hardware',
                 'researchers' => 'Researchers',

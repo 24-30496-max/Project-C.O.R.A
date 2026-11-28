@@ -71,23 +71,22 @@
         <p class="maxw-m mt-1">If only the network or the farm server is unreachable, the controller keeps running. After <strong>45 seconds</strong> without contact it applies the offline fail-safe: pump and misting humidifier OFF, exhaust fan ON, grow lights on the DS3231 RTC schedule. The dashboard also shows the controller as offline after 45 seconds, and the Owner is texted. If the greenhouse itself loses power, everything it controls stops until power returns; the clock keeps time with its backup battery, and saved history is not lost. The farm server PC sits behind a UPS.</p>
     </section>
 
-    <section class="mt-4" id="architecture">
-        <h2>Four-tier system architecture</h2>
-        <div class="grid grid-2 mt-2">
-            <?php echo $__env->make('partials.showcase.four-tier', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
-            <?php echo $__env->make('partials.showcase.figure', ['key' => 'system-architecture'], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
-        </div>
+    <section class="mt-4" id="integration">
+        <h2>System integration &amp; data flow</h2>
+        <p class="maxw-m mt-1">How the ESP32-S3 controller, PHP/Laravel backend, MySQL database, dashboard, clock, and SMS/Email gateway exchange data across 13 paths.</p>
+        <div class="card mt-2"><?php echo $__env->make('partials.showcase.integration-flow', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
+        <div class="mt-3"><?php echo $__env->make('partials.showcase.integration-paths', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
     </section>
 
-    <section class="mt-4" id="integration">
-        <h2>12-path Web-to-IoT integration</h2>
-        <p class="maxw-m mt-1">How the controller, the Laravel server, the database, the dashboard, the clock and the SMS gateway talk to each other. Telemetry goes up every 20 seconds, commands come down every 15 seconds.</p>
-        <div class="card mt-2"><?php echo $__env->make('partials.showcase.integration-flow', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
-        <div class="mt-2"><?php echo $__env->make('partials.showcase.integration-paths', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
-        <div class="grid grid-2 mt-3">
-            <?php echo $__env->make('partials.showcase.figure', ['key' => 'system-integration'], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
-            <?php echo $__env->make('partials.showcase.figure', ['key' => 'ipo-framework'], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
-        </div>
+    <section class="mt-4" id="architecture">
+        <h2>System architecture</h2>
+        <p class="maxw-m mt-1">Four-tier separation across the Presentation, Application, Data, and Field tiers—isolating farm hardware from web clients while keeping local fail-safe control intact.</p>
+        <div class="mt-2"><?php echo $__env->make('partials.showcase.four-tier', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
+    </section>
+
+    <section class="mt-4" id="ipo">
+        <h2>Conceptual framework (IPO)</h2>
+        <div class="ipo-showcase mt-2"><?php echo $__env->make('partials.showcase.figure', ['key' => 'ipo-framework'], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
     </section>
 
     <section class="mt-4" id="database">

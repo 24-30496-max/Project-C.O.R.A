@@ -1,5 +1,8 @@
 <?php $__env->startSection('title', 'Live readings'); ?>
-<?php $__env->startPush('head'); ?><script src="<?php echo e(asset('js/dashboard.js')); ?>" defer></script><?php $__env->stopPush(); ?>
+<?php $__env->startPush('head'); ?>
+<script src="<?php echo e(asset('js/vendor/echarts.min.js')); ?>" defer></script>
+<script src="<?php echo e(asset('js/dashboard.js')); ?>" defer></script>
+<?php $__env->stopPush(); ?>
 
 <?php
     $f = $unit === 'f';
@@ -21,10 +24,12 @@
 ?>
 
 <?php $__env->startSection('content'); ?>
-<div id="live" class="cmd" data-url="<?php echo e(route('dashboard.api.latest')); ?>" data-temp-unit="<?php echo e($unit); ?>">
+<div id="live" class="cmd" data-url="<?php echo e(route('dashboard.api.latest')); ?>" data-temp-unit="<?php echo e($unit); ?>" data-initial-metrics="<?php echo e(json_encode($snapshot['metrics'])); ?>">
     <div class="page-head">
-        <h1>Live readings</h1>
-        <p>What the greenhouse sees right now. This page updates by itself every few seconds.</p>
+        <div>
+            <h1>Live readings</h1>
+            <p>What the greenhouse sees right now. This page updates by itself every few seconds.</p>
+        </div>
     </div>
 
     <?php echo $__env->make('dashboard._status', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
@@ -52,13 +57,8 @@
                         <span data-chip class="chip <?php if($m['status'] === 'ok'): ?> chip-ok <?php elseif(in_array($m['status'], ['low', 'high'])): ?> chip-warn <?php elseif($m['status'] === 'critical'): ?> chip-bad <?php else: ?> chip-mute <?php endif; ?>"><?php echo e($m['status_text']); ?></span>
                     </header>
                     <p class="value"><span data-v><?php echo e($fmt($m)); ?></span><span class="unit" data-u><?php echo e($m['value'] === null ? '' : $unitOf($m)); ?></span></p>
-                    <div class="strip" aria-hidden="true">
-                        <?php if($m['min'] !== null || $m['max'] !== null): ?>
-                            <?php ($a = $m['min'] !== null ? $pos($m, $m['min']) : 0); ?>
-                            <?php ($b = $m['max'] !== null ? $pos($m, $m['max']) : 100); ?>
-                            <span class="band" data-band="<?php echo e(round($a, 1)); ?>:<?php echo e(round($b - $a, 1)); ?>"></span>
-                        <?php endif; ?>
-                        <span class="marker" data-marker <?php if($m['value'] === null): ?> hidden <?php endif; ?>></span>
+                    <div class="metric-chart-wrap">
+                        <div class="metric-chart" data-chart="<?php echo e($m['key']); ?>" aria-hidden="true"></div>
                     </div>
                     <p class="strip-legend">
                         <span><?php if($m['min'] !== null): ?><?php echo e($m['key'] === 'temperature_c' && $f ? round($m['min'] * 9 / 5 + 32, 1) : rtrim(rtrim(number_format($m['min'], 1), '0'), '.')); ?><?php else: ?>&nbsp;<?php endif; ?></span>

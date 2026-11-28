@@ -4,10 +4,14 @@
 @section('content')
 <div class="cmd">
 <div class="page-head">
-    <h1>Alerts</h1>
-    <p>An alert opens when a reading leaves its target range and closes by itself when the reading recovers.</p>
+    <div>
+        <h1>Alerts</h1>
+        <p>
+            Sensor readings outside target thresholds appear below.<br>
+            Acknowledge active alerts after inspection; they clear once levels normalize.
+        </p>
+    </div>
 </div>
-
 <section aria-labelledby="open-h" class="cmd-block">
     <div class="section-head"><h2 id="open-h">Active now</h2></div>
     @forelse ($open as $a)
