@@ -10,7 +10,7 @@
     <div class="container hero-grid">
         <div class="cora-hero-copy">
             <h1>{{ config('greenhouse.tagline') }}</h1>
-            <p class="lede">A smart greenhouse watches a lettuce crop day and night: air, soil, light and water. This site shows what it sees, warns you early, and lets approved staff step in from anywhere on the farm network.</p>
+            <p class="lede">An IoT smart greenhouse system engineered for lettuce cultivation and UN SDG 2. Automates irrigation and airflow in real time, stays resilient offline, and puts live data and equipment overrides in one web console.</p>
             <div class="cluster">
                 <a class="btn btn-primary" href="{{ route('how') }}">See how it works</a>
                 @guest
@@ -77,11 +77,11 @@
         <p class="lede maxw-m">{{ config('greenhouse.full_name') }}. <em>{{ config('greenhouse.tagline') }}</em></p>
         <p class="maxw-m mt-1">{{ config('greenhouse.system_title') }}. It supports <strong>SDG 2: Zero Hunger</strong> by helping a small family farm protect its harvest, use water carefully and keep producing through heat and long rainy seasons.</p>
         <div class="stat-grid mt-3">
-            <div class="stat"><div class="n">6</div><div class="l">Parameters, from 5 sensor modules</div></div>
+            <div class="stat"><div class="n">6</div><div class="l">Live readings from 5 sensors</div></div>
             <div class="stat"><div class="n">5</div><div class="l">Actuator groups</div></div>
-            <div class="stat"><div class="n">20 s</div><div class="l">Telemetry</div></div>
-            <div class="stat"><div class="n">15 s</div><div class="l">Command polling</div></div>
-            <div class="stat"><div class="n">45 s</div><div class="l">Offline fail-safe</div></div>
+            <div class="stat"><div class="n">20 s</div><div class="l">Sensor update speedy</div></div>
+            <div class="stat"><div class="n">15 s</div><div class="l">Equipment response time</div></div>
+            <div class="stat"><div class="n">45 s</div><div class="l">Auto-safety shutoff if offline</div></div>
         </div>
     </div>
     <div class="cx-overview-sdg">

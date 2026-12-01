@@ -104,7 +104,7 @@ return [
         'system-integration' => ['file' => 'system-integration.png', 'caption' => 'Figure 5: 12-Path Web-to-IoT System Integration & DFD Diagram (IT 312 / IT 313)', 'alt' => '12-path Web-to-IoT integration and data flow diagram'],
         'dfd-level1' => ['file' => 'dfd-level1.png', 'caption' => 'Context & Level 1 Data Flow Diagram (IT 313 – SAD)', 'alt' => 'Context diagram and Level 1 data flow diagram'],
         'database-erd' => ['file' => 'database-erd.png', 'caption' => '10-Table Entity Relationship Diagram (IT 313 – SAD)', 'alt' => 'Entity relationship diagram of the 10 core tables'],
-        'client-nora' => ['file' => 'client-nora.jpg', 'caption' => "Ms. Nora Babadilla, Farm Owner, Nora's Farm", 'alt' => "Portrait of Ms. Nora Babadilla of Nora's Farm"],
+        'client-nora' => ['file' => 'client-nora.jpg', 'popout_file' => 'client-nora-bg.png', 'caption' => "Ms. Nora Babadilla, Farm Owner, Nora's Farm", 'alt' => "Portrait of Ms. Nora Babadilla of Nora's Farm"],
         'team-group7' => ['file' => 'team-group7.jpg', 'caption' => 'Figure 6: BSIT-NT-3101 Group 7 Researchers & Developers', 'alt' => 'Group 7 researchers and developers'],
     ],
 
