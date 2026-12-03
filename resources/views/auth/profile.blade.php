@@ -7,7 +7,7 @@
         <h1>Your profile</h1>
         <p>Signed in as <strong>{{ $user->email }}</strong> · <span class="chip">{{ $user->roleLabel() }}</span>
             @if ($user->canUseDashboard()) <span class="chip">Dashboard access approved</span>
-            @else <span class="chip chip-warn">Dashboard access pending owner approval</span> @endif
+            @else <span class="chip chip-warn">Waiting for owner approval</span> @endif
             @unless ($user->hasVerifiedEmail()) <span class="chip chip-warn">Email not verified</span> @endunless
         </p>
     </div>

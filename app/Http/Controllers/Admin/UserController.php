@@ -15,7 +15,9 @@ class UserController extends Controller
     public function index(): View
     {
         return view('admin.users', [
-            'users' => User::orderBy('is_approved')->orderBy('name')->simplePaginate(20),
+            'users' => User::orderBy('is_approved')
+                ->orderBy('name')
+                ->simplePaginate(20),
         ]);
     }
 

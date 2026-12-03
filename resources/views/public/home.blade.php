@@ -143,20 +143,15 @@
 
 <section class="section cx-section" id="integration">
     <div class="container">
-        <div class="section-head"><h2>Web-to-IoT integration</h2><a href="{{ route('how') }}#integration">Full documentation</a></div>
-        <p class="maxw-m">The ESP32-S3 sends readings to the Laravel Device API every <strong>20 seconds</strong> and polls for dashboard commands every <strong>15 seconds</strong>. If contact is lost for <strong>45 seconds</strong>, it switches to a safe local routine on its own.</p>
+        <div class="section-head">
+            <h2>Web-to-IoT integration</h2>
+            <p>The ESP32-S3 sends readings to the Laravel Device API every <strong>20 seconds</strong> and polls for dashboard commands every <strong>15 seconds</strong>. <br>If contact is lost for <strong>45 seconds</strong>, it switches to a safe local routine on its own.</p>
+            <a href="{{ route('how') }}#integration">Full documentation</a>
+        </div>
 
         <div class="mt-3">@include('partials.home.snapshot')</div>
 
-        <h3 class="mt-4">System architecture</h3>
-        <p class="muted maxw-m">Presentation, Application, Data, and Field tiers across the farm local network.</p>
-        <div class="mt-2">@include('partials.showcase.four-tier')</div>
-
-        <h3 class="mt-4">System integration &amp; data flow</h3>
-        <p class="muted maxw-m">How the ESP32-S3 controller, PHP/Laravel backend, MySQL database, dashboard, clock, and SMS/Email gateway exchange data.</p>
-        <div class="card mt-2">@include('partials.showcase.integration-flow')</div>
-
-        <h3 class="mt-4">Follow one reading through the system</h3>
+        <h3 class="mt-4">How C.O.R.A. automates your greenhouse</h3>
         <div class="mt-2">@include('partials.home.stepper')</div>
 
         <h3 class="mt-4">Diagram and blueprint viewer</h3>
@@ -211,8 +206,11 @@
     <div class="container">
         <div class="section-head"><h2>What users say</h2><a href="{{ route('testimonials') }}">More</a></div>
         <div class="grid grid-3">
+            @php($hasRealTestimonials = $testimonials->contains(fn ($testimonial) => ! $testimonial->is_sample))
             @foreach ($testimonials as $t)
-                @include('public.testimonial-card', ['t' => $t])
+                @if (! $t->is_sample || ! $hasRealTestimonials)
+                    @include('public.testimonial-card', ['t' => $t])
+                @endif
             @endforeach
         </div>
     </div>

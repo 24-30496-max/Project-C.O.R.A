@@ -4,7 +4,7 @@
 @section('content')
 <div class="narrow section">
     <h1>Create an account</h1>
-    <p class="lede mt-1">Comment on articles, send a testimonial and personalise your reading. Greenhouse dashboard access is approved separately by the owner.</p>
+    <p class="lede mt-1">Accounts are for Nora's Farm Staff and Owner. New registrations require Owner approval before opening the greenhouse dashboard.</p>
     <form class="form-card mt-3" method="post" action="{{ route('register') }}" novalidate>
         @csrf
         @include('partials.field', ['name' => 'name', 'label' => 'Full name', 'auto' => 'name', 'required' => true, 'max' => 120])

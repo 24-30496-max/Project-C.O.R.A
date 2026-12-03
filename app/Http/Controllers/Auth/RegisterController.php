@@ -29,14 +29,22 @@ class RegisterController extends Controller
             'terms.accepted' => 'Please confirm that you agree to the privacy note.',
         ]);
 
-        // New accounts are Farm Staff members who still need approval before they can open the dashboard.
+        // New accounts default to Farm Staff and wait for Owner approval.
         $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => $data['password'], // hashed by the model cast (bcrypt)
         ]);
+        $user->role = User::ROLE_STAFF;
+        $user->is_approved = false;
+        $user->save();
 
-        ActivityLog::record('auth.register', "New account registered: {$user->email}", [], $user);
+        ActivityLog::record(
+            'auth.register',
+            "New account registered (awaiting approval): {$user->email}",
+            [],
+            $user,
+        );
 
         $user->sendEmailVerificationNotification();
 

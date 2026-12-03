@@ -3,13 +3,28 @@
         <div class="section-head"><h2>Client profile and beneficiary spotlight</h2></div>
         <div class="cx-spot">
             <div class="cx-spot-feature">
-                <div class="cx-portrait-wrap">
+                <div class="cx-portrait-wrap" data-tilt>
                     <div class="cx-portrait">
-                        @include('partials.home.slot', ['file' => config('greenhouse.showcase.client-nora.file'), 'alt' => config('greenhouse.showcase.client-nora.alt'), 'label' => 'Client portrait'])
+                        @include('partials.home.slot', [
+                            'file' => config('greenhouse.showcase.client-nora.file'),
+                            'alt'  => config('greenhouse.showcase.client-nora.alt'),
+                            'slot' => 'Portrait slot'
+                        ])
                     </div>
-                    <img class="cx-portrait-popout" src="{{ asset(config('greenhouse.showcase_dir').'/'.config('greenhouse.showcase.client-nora.popout_file')) }}" alt="" aria-hidden="true" loading="lazy">
+                    @if (file_exists(public_path('images/showcase/client-nora-transparent.png')))
+                        <img class="cx-portrait-popout"
+                             src="{{ asset('images/showcase/client-nora-transparent.png') }}"
+                             alt=""
+                             aria-hidden="true">
+                    @endif
                 </div>
-                <p class="cx-badge"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#2e7b4e"/><path d="M5.5 10.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Project Beneficiary &amp; Farm Owner</p>
+                <p class="cx-badge">
+                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                        <circle cx="10" cy="10" r="9" fill="#2e7b4e"/>
+                        <path d="M6 10.5l2.5 2.5L14 7.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Project Beneficiary &amp; Farm Owner
+                </p>
                 <h3>{{ config('greenhouse.client') }}</h3>
                 <p class="muted">{{ config('greenhouse.farm') }}</p>
             </div>

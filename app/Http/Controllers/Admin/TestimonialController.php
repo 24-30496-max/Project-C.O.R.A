@@ -32,6 +32,7 @@ class TestimonialController extends Controller
 
         $testimonial = new Testimonial($data);
         $testimonial->consent_given = true;
+        $testimonial->is_approved = true;
         $testimonial->status = 'approved';
         $testimonial->is_sample = false;
         $testimonial->save();
@@ -51,6 +52,7 @@ class TestimonialController extends Controller
         }
 
         $testimonial->status = $data['status'];
+        $testimonial->is_approved = $data['status'] === 'approved';
         $testimonial->save();
 
         ContentCache::flush();

@@ -13,7 +13,7 @@
     @foreach ($users as $u)
         @php($fid = 'user-'.$u->id)
         <tr>
-            <td><strong>{{ $u->name }}</strong>@if ($u->is(auth()->user())) <span class="chip">You</span>@endif</td>
+            <td><strong>{{ $u->name }}</strong>@if ($u->is(auth()->user())) <span class="chip">You</span>@endif @unless ($u->is_approved)<span class="chip chip-warn">Pending</span>@endunless</td>
             <td>{{ $u->email }} @unless ($u->hasVerifiedEmail())<span class="chip chip-warn">Unverified</span>@endunless</td>
             <td class="nowrap">{{ $u->last_login_at?->diffForHumans() ?? 'Never' }}</td>
             <td>

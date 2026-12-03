@@ -25,12 +25,12 @@
     </div>
     <p class="hint mt-2" data-snap-note>
         @if ($snapshot['demo'])
-            Demo baseline values: no controller has reported yet.
+            Sample values shown — controller is offline.
         @elseif ($snapshot['simulated'])
-            Values come from the demo simulator.
+            Simulated values shown — test mode active.
         @else
-            Latest reading from the greenhouse controller.
+            Live readings from the greenhouse controller.
         @endif
-        Read-only view. Controls are for signed-in staff only.
+        View-only (staff sign-in required for controls).
     </p>
 </div>

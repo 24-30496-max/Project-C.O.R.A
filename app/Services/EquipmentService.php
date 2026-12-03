@@ -44,6 +44,10 @@ class EquipmentService
 
     public function request(User $user, Equipment $equipment, bool $on): EquipmentCommand
     {
+        if (! $user->canUseDashboard()) {
+            throw new CommandRejected('Only approved Farm Staff or Owner/Admin accounts can control greenhouse equipment.');
+        }
+
         $device = $this->usableDevice();
 
         if ($equipment->key === 'water_pump' && $on && Alert::open()->where('code', 'TANK_LOW')->exists()) {

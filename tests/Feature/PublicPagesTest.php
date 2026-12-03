@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Article;
+use App\Models\Testimonial;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class PublicPagesTest extends TestCase
@@ -21,6 +23,24 @@ class PublicPagesTest extends TestCase
         foreach (['home', 'about', 'how', 'features', 'versions', 'screenshots', 'articles.index', 'faq', 'contact', 'testimonials', 'login', 'register'] as $route) {
             $this->get(route($route))->assertOk();
         }
+    }
+
+    public function test_home_hides_sample_testimonial_when_real_testimonial_exists(): void
+    {
+        $testimonial = new Testimonial([
+            'name' => 'Verified test participant',
+            'role_title' => 'Test role',
+            'body' => 'A consented review used to test homepage placeholder visibility.',
+            'consent_given' => true,
+        ]);
+        $testimonial->status = 'approved';
+        $testimonial->save();
+        Cache::forget('testimonials.approved');
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee($testimonial->body)
+            ->assertDontSee('Sample card');
     }
 
     public function test_every_seeded_article_page_loads(): void

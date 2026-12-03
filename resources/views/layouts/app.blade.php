@@ -21,7 +21,9 @@
 @php
     $openAlerts = \App\Models\Alert::open()->count();
     $unreadMessages = auth()->user()->isOwner() ? \App\Models\ContactMessage::where('status', 'new')->count() : 0;
-    $pendingUsers = auth()->user()->isOwner() ? \App\Models\User::where('is_approved', false)->count() : 0;
+    $pendingUsers = auth()->user()->isOwner()
+        ? \App\Models\User::where('is_approved', false)->count()
+        : 0;
     $pendingTestimonials = auth()->user()->isOwner() ? \App\Models\Testimonial::where('status', 'pending')->count() : 0;
 @endphp
 <div class="app">

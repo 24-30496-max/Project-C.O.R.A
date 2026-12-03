@@ -22,21 +22,28 @@ class TestimonialController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'role_title' => ['nullable', 'string', 'max:120'],
-            'body' => ['required', 'string', 'min:20', 'max:600'],
-            'consent_given' => ['accepted'],
-        ], ['consent_given.accepted' => 'Please confirm you agree to have your words shown on the site.']);
+            'author_name' => ['required', 'string', 'max:100'],
+            'author_email' => ['required', 'email', 'max:150'],
+            'author_role' => ['nullable', 'string', 'max:60'],
+            'quote' => ['required', 'string', 'min:10', 'max:500'],
+        ]);
 
-        $testimonial = new Testimonial($data);
-        $testimonial->user_id = $request->user()->id;
+        $testimonial = new Testimonial();
+        $testimonial->user_id = $request->user()?->id;
+        $testimonial->author_name = $data['author_name'];
+        $testimonial->author_email = $data['author_email'];
+        $testimonial->author_role = $data['author_role'] ?? null;
+        $testimonial->name = $data['author_name'];
+        $testimonial->role_title = $data['author_role'] ?? 'Visitor';
+        $testimonial->body = $data['quote'];
         $testimonial->consent_given = true;
+        $testimonial->is_approved = false;
         $testimonial->status = 'pending';
         $testimonial->is_sample = false;
         $testimonial->save();
 
         ActivityLog::record('testimonial.submit', 'Testimonial submitted for review');
 
-        return redirect()->route('testimonials')->with('status', 'Thank you. An Owner/Admin will review your testimonial before it appears.');
+        return redirect()->route('testimonials')->with('status', 'Thank you for sharing your experience! Your feedback is pending Owner review before it appears on the site.');
     }
 }

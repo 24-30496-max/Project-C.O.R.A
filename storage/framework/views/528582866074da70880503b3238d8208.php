@@ -142,20 +142,15 @@
 
 <section class="section cx-section" id="integration">
     <div class="container">
-        <div class="section-head"><h2>Web-to-IoT integration</h2><a href="<?php echo e(route('how')); ?>#integration">Full documentation</a></div>
-        <p class="maxw-m">The ESP32-S3 sends readings to the Laravel Device API every <strong>20 seconds</strong> and polls for dashboard commands every <strong>15 seconds</strong>. If contact is lost for <strong>45 seconds</strong>, it switches to a safe local routine on its own.</p>
+        <div class="section-head">
+            <h2>Web-to-IoT integration</h2>
+            <p>The ESP32-S3 sends readings to the Laravel Device API every <strong>20 seconds</strong> and polls for dashboard commands every <strong>15 seconds</strong>. <br>If contact is lost for <strong>45 seconds</strong>, it switches to a safe local routine on its own.</p>
+            <a href="<?php echo e(route('how')); ?>#integration">Full documentation</a>
+        </div>
 
         <div class="mt-3"><?php echo $__env->make('partials.home.snapshot', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
 
-        <h3 class="mt-4">System architecture</h3>
-        <p class="muted maxw-m">Presentation, Application, Data, and Field tiers across the farm local network.</p>
-        <div class="mt-2"><?php echo $__env->make('partials.showcase.four-tier', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
-
-        <h3 class="mt-4">System integration &amp; data flow</h3>
-        <p class="muted maxw-m">How the ESP32-S3 controller, PHP/Laravel backend, MySQL database, dashboard, clock, and SMS/Email gateway exchange data.</p>
-        <div class="card mt-2"><?php echo $__env->make('partials.showcase.integration-flow', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
-
-        <h3 class="mt-4">Follow one reading through the system</h3>
+        <h3 class="mt-4">How C.O.R.A. automates your greenhouse</h3>
         <div class="mt-2"><?php echo $__env->make('partials.home.stepper', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></div>
 
         <h3 class="mt-4">Diagram and blueprint viewer</h3>
@@ -210,8 +205,11 @@
     <div class="container">
         <div class="section-head"><h2>What users say</h2><a href="<?php echo e(route('testimonials')); ?>">More</a></div>
         <div class="grid grid-3">
+            <?php ($hasRealTestimonials = $testimonials->contains(fn ($testimonial) => ! $testimonial->is_sample)); ?>
             <?php $__currentLoopData = $testimonials; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $t): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                <?php echo $__env->make('public.testimonial-card', ['t' => $t], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+                <?php if(! $t->is_sample || ! $hasRealTestimonials): ?>
+                    <?php echo $__env->make('public.testimonial-card', ['t' => $t], array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+                <?php endif; ?>
             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
         </div>
     </div>

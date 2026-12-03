@@ -21,15 +21,17 @@
     <section class="reactions" id="reactions" aria-label="Reactions">
         <div class="cluster">
             @auth
-                @if (auth()->user()->hasVerifiedEmail())
+                @if (auth()->user()->hasVerifiedEmail() && auth()->user()->canUseDashboard())
                     <form method="post" action="{{ route('articles.like', $article) }}">@csrf
                         <button class="btn btn-sm @if ($liked) btn-primary @endif" type="submit" aria-pressed="{{ $liked ? 'true' : 'false' }}">{{ $liked ? 'Liked' : 'Like' }} · {{ $article->likes_count }}</button>
                     </form>
-                @else
+                @elseif (! auth()->user()->hasVerifiedEmail())
                     <span class="muted">{{ $article->likes_count }} {{ \Illuminate\Support\Str::plural('like', $article->likes_count) }}. <a href="{{ route('verification.notice') }}">Verify your email</a> to react.</span>
+                @else
+                    <span class="muted">{{ $article->likes_count }} {{ \Illuminate\Support\Str::plural('like', $article->likes_count) }}. Reactions are restricted to approved Nora's Farm Staff and Owner accounts.</span>
                 @endif
             @else
-                <span class="muted">{{ $article->likes_count }} {{ \Illuminate\Support\Str::plural('like', $article->likes_count) }}. <a href="{{ route('login') }}">Sign in</a> to like or comment.</span>
+                <span class="muted">{{ $article->likes_count }} {{ \Illuminate\Support\Str::plural('like', $article->likes_count) }}. <a href="{{ route('login') }}">Sign in</a> (verified Nora's Farm Staff and Owner accounts only) to react.</span>
             @endauth
             <button class="btn btn-sm" type="button" data-share data-url="{{ route('articles.show', $article) }}" data-count-url="{{ route('articles.share', $article) }}">Share · {{ $article->shares_count }}</button>
             <span id="share-status" class="small muted" role="status"></span>
@@ -40,7 +42,7 @@
         <h2 id="comments-h">Comments ({{ $comments->count() }})</h2>
 
         @auth
-            @if (auth()->user()->hasVerifiedEmail())
+            @if (auth()->user()->hasVerifiedEmail() && auth()->user()->canUseDashboard())
                 <form class="mt-2" method="post" action="{{ route('articles.comment', $article) }}">@csrf
                     <div class="field">
                         <label for="body">Add a comment</label>
@@ -49,11 +51,13 @@
                     </div>
                     <div class="form-actions"><button class="btn btn-primary" type="submit">Post comment</button></div>
                 </form>
-            @else
+            @elseif (! auth()->user()->hasVerifiedEmail())
                 <p class="flash mt-2"><a href="{{ route('verification.notice') }}">Verify your email address</a> to post comments.</p>
+            @else
+                <p class="flash mt-2">Article discussions are restricted to approved Nora's Farm Staff and Owner accounts.</p>
             @endif
         @else
-            <p class="flash mt-2"><a href="{{ route('login') }}">Sign in</a> or <a href="{{ route('register') }}">create an account</a> to join the conversation.</p>
+            <p class="flash mt-2">Article discussions are restricted to verified Nora's Farm Staff and Owner accounts. <a href="{{ route('login') }}">Sign in</a> if you have a staff or owner account.</p>
         @endauth
 
         @forelse ($comments as $c)

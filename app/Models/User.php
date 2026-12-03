@@ -47,7 +47,10 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function roleLabel(): string
     {
-        return $this->isOwner() ? 'Owner/Admin' : 'Farm Staff';
+        return match ($this->role) {
+            self::ROLE_OWNER => 'Owner/Admin',
+            default => 'Farm Staff',
+        };
     }
 
     public function pref(string $key, mixed $default = null): mixed

@@ -19,30 +19,22 @@
 
     <section class="mt-4 maxw-m" aria-labelledby="share-h">
         <h2 id="share-h">Share your experience</h2>
-        @auth
-            @if (auth()->user()->hasVerifiedEmail())
-                <form class="form-card mt-2" method="post" action="{{ route('testimonials.store') }}" novalidate>
-                    @csrf
-                    @include('partials.field', ['name' => 'name', 'label' => 'Name to show', 'value' => old('name', auth()->user()->name), 'required' => true, 'max' => 120])
-                    @include('partials.field', ['name' => 'role_title', 'label' => 'Your role (optional)', 'hint' => 'For example: farm staff, student, grower.', 'max' => 120])
-                    <div class="field">
-                        <label for="body">Your words</label>
-                        <textarea id="body" name="body" rows="4" minlength="20" maxlength="600" required @error('body') aria-invalid="true" @enderror>{{ old('body') }}</textarea>
-                        @error('body')<p class="error">{{ $message }}</p>@enderror
-                    </div>
-                    <div class="check mt-2">
-                        <input id="consent" type="checkbox" name="consent_given" value="1" @checked(old('consent_given'))>
-                        <label for="consent">I agree to have these words and the name above shown on this website.</label>
-                    </div>
-                    @error('consent_given')<p class="error">{{ $message }}</p>@enderror
-                    <div class="form-actions"><button class="btn btn-primary" type="submit">Send for review</button></div>
-                </form>
-            @else
-                <p class="flash mt-2"><a href="{{ route('verification.notice') }}">Verify your email address</a> to send a testimonial.</p>
-            @endif
-        @else
-            <p class="flash mt-2"><a href="{{ route('login') }}">Sign in</a> or <a href="{{ route('register') }}">create an account</a> to send a testimonial. An Owner/Admin reviews each one before it appears.</p>
-        @endauth
+        <p class="muted mt-1">No account is needed to share feedback. An Owner/Admin reviews every submission before it appears on the site.</p>
+        @if (session('status'))
+            <p class="flash mt-2" role="status">{{ session('status') }}</p>
+        @endif
+        <form class="form-card mt-2" method="post" action="{{ route('testimonials.store') }}" novalidate>
+            @csrf
+            @include('partials.field', ['name' => 'author_name', 'label' => 'Name', 'value' => old('author_name', auth()->user()?->name), 'required' => true, 'max' => 100])
+            @include('partials.field', ['name' => 'author_email', 'label' => 'Email', 'type' => 'email', 'value' => old('author_email', auth()->user()?->email), 'required' => true, 'max' => 150, 'hint' => 'Used only for Owner review; never shown publicly.'])
+            @include('partials.field', ['name' => 'author_role', 'label' => 'Role / Title (optional)', 'hint' => 'For example: Visitor, farm staff, student, grower.', 'max' => 60])
+            <div class="field">
+                <label for="quote">Experience</label>
+                <textarea id="quote" name="quote" rows="4" minlength="10" maxlength="500" required @error('quote') aria-invalid="true" @enderror>{{ old('quote') }}</textarea>
+                @error('quote')<p class="error">{{ $message }}</p>@enderror
+            </div>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">Send for review</button></div>
+        </form>
     </section>
 </div>
 @endsection

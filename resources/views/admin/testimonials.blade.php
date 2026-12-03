@@ -11,7 +11,9 @@
 @forelse ($testimonials as $t)
     <article class="card">
         <p class="cluster">
-            <strong>{{ $t->name }}</strong>@if ($t->role_title)<span class="muted">{{ $t->role_title }}</span>@endif
+            <strong>{{ $t->user_id === null ? ($t->author_name ?: $t->name) : $t->name }}</strong>
+            @if ($t->user_id === null && $t->author_email)<span class="muted small">({{ $t->author_email }})</span>@endif
+            @if ($t->author_role ?: $t->role_title)<span class="muted">{{ $t->author_role ?: $t->role_title }}</span>@endif
             <span class="chip @if ($t->status === 'pending') chip-warn @elseif ($t->status === 'rejected') chip-bad @else chip-ok @endif">{{ ucfirst($t->status) }}</span>
             @if ($t->is_sample)<span class="chip chip-sample">Sample</span>@endif
             @if (! $t->is_sample)<span class="chip @if ($t->consent_given) chip-ok @else chip-bad @endif">{{ $t->consent_given ? 'Permission given' : 'No permission recorded' }}</span>@endif

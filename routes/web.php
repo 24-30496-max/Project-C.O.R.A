@@ -41,6 +41,7 @@ Route::get('/contact', [ContactController::class, 'create'])->name('contact');
 Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:contact')->name('contact.store');
 
 Route::get('/testimonials', [TestimonialController::class, 'index'])->name('testimonials');
+Route::post('/testimonials', [TestimonialController::class, 'store'])->middleware('throttle:interact')->name('testimonials.store');
 
 Route::post('/track/duration', [TrackController::class, 'duration'])->middleware('throttle:track')->name('track.duration');
 
@@ -77,11 +78,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/profile/sms/test', [ProfileController::class, 'testSms'])->middleware(['verified', 'throttle:3,10'])->name('profile.sms.test');
 });
 
-// Community features need a verified email address.
-Route::middleware(['auth', 'verified', 'throttle:interact'])->group(function () {
+// Article comments & likes are restricted to verified, approved Farm Staff and Owner accounts.
+Route::middleware(['auth', 'verified', 'can:use-dashboard', 'throttle:interact'])->group(function () {
     Route::post('/articles/{article}/like', [ArticleController::class, 'like'])->name('articles.like');
     Route::post('/articles/{article}/comments', [ArticleController::class, 'comment'])->name('articles.comment');
-    Route::post('/testimonials', [TestimonialController::class, 'store'])->name('testimonials.store');
 });
 
 /*
