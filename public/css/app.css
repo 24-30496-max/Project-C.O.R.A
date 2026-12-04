@@ -378,8 +378,14 @@ td.num { font-family: var(--font-data); font-size: 0.85em; }
 /* =========================================================
    11. App shell — dashboard + admin
    ========================================================= */
-.app { display: grid; grid-template-columns: 16rem minmax(0, 1fr); min-height: 100vh; }
-.sidebar { background: var(--green-950); color: #cfe0d5; padding: 1.25rem 0.9rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-color: var(--green-700) transparent; display: flex; flex-direction: column; }
+.app { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100vh; }
+.sidebar { background: var(--green-900); color: #cfe0d5; padding: 22px 18px; position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-color: var(--green-700) transparent; display: flex; flex-direction: column; }
+.sidebar-role { margin-top: auto; display: block; padding: 10px 12px; border: 1px solid #315e4e; border-radius: 10px; color: var(--sprout); font: 600 var(--step--2) var(--font-ui); }
+.badge-view { background: var(--green-100); color: var(--green-800); }
+.app-main { padding: 0 clamp(1rem, 3vw, 2.5rem) 3rem; min-width: 0; }
+.topbar { min-height: 68px; }
+.metric, .kpi, .equip, .chart-card, .table-wrap, .danger-zone { border-radius: 16px; box-shadow: var(--shadow-2); }
+@media (max-width: 60rem) { .app { grid-template-columns: 1fr; } .sidebar { position: sticky; top: 0; z-index: 40; height: auto; max-height: 100dvh; padding: 0.7rem 1rem; } .sidebar-role { display: none; } }
 .sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .sidebar .brand { color: #fff; padding-inline: 0.5rem; }
 .sidebar .brand-sub { color: #8fb09b; }

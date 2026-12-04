@@ -9,6 +9,7 @@ use App\Services\ContentCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ArticleController extends Controller
@@ -32,6 +33,7 @@ class ArticleController extends Controller
         $article->slug = $this->uniqueSlug($data['title']);
         $article->author_id = $request->user()->id;
         $article->published_at = now();
+        $this->storeCoverImage($request, $article);
         $article->save();
 
         ContentCache::flush();
@@ -47,7 +49,9 @@ class ArticleController extends Controller
 
     public function update(Request $request, Article $article): RedirectResponse
     {
-        $article->fill($this->validated($request))->save();
+        $article->fill($this->validated($request));
+        $this->storeCoverImage($request, $article);
+        $article->save();
 
         ContentCache::flush();
         ActivityLog::record('article.update', "Updated article: {$article->title}", ['article' => $article->id]);
@@ -74,10 +78,26 @@ class ArticleController extends Controller
             'body' => ['required', 'string', 'min:50'],
             'reading_minutes' => ['required', 'integer', 'between:1,60'],
             'is_published' => ['nullable', 'boolean'],
+            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'cover_image_alt' => ['nullable', 'string', 'max:255'],
         ]);
         $data['is_published'] = $request->boolean('is_published');
 
         return $data;
+    }
+
+    private function storeCoverImage(Request $request, Article $article): void
+    {
+        if (! $request->hasFile('cover_image')) {
+            return;
+        }
+
+        if ($article->cover_image_path) {
+            Storage::disk('public')->delete($article->cover_image_path);
+        }
+
+        $article->cover_image_path = $request->file('cover_image')->store('articles', 'public');
+        $article->cover_image_alt = $request->input('cover_image_alt');
     }
 
     private function uniqueSlug(string $title): string

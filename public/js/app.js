@@ -18,6 +18,27 @@
     if (msg && !window.confirm(msg)) { e.preventDefault(); }
   });
 
+  // Double verification for dashboard approval
+  var approvalDialog = document.getElementById('approval-dialog');
+  var approvalForm = null;
+  document.querySelectorAll('[data-approval-form]').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      var checkbox = document.querySelector('input[name="is_approved"][type="checkbox"][form="' + form.id + '"]');
+      var wasApproved = form.getAttribute('data-current-approved') === '1';
+      if (checkbox && checkbox.checked && !wasApproved && approvalDialog && typeof approvalDialog.showModal === 'function') {
+        e.preventDefault();
+        approvalForm = form;
+        var message = document.getElementById('approval-dialog-message');
+        if (message) { message.textContent = 'Are you sure you want ' + (form.getAttribute('data-user-name') || 'this user') + ' to be approved to access the dashboard?'; }
+        approvalDialog.showModal();
+      }
+    });
+  });
+  if (approvalDialog) {
+    approvalDialog.querySelector('[data-approval-cancel]').addEventListener('click', function () { approvalDialog.close(); approvalForm = null; });
+    approvalDialog.querySelector('[data-approval-confirm]').addEventListener('click', function () { var form = approvalForm; approvalDialog.close(); approvalForm = null; if (form) { form.submit(); } });
+  }
+
   // Share button: native share sheet, otherwise copy the link. Counts the share.
   var share = document.querySelector('[data-share]');
   if (share) {

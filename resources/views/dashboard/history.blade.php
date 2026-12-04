@@ -23,7 +23,7 @@
     </div>
     <div class="cluster mb-2">
         <div class="tabs" id="range-tabs" role="group" aria-label="Period">
-            @foreach (['6h' => '6 hours', '24h' => '24 hours', '7d' => '7 days'] as $v => $l)
+            @foreach (['1h' => '1 hour', '6h' => '6 hours', '24h' => '24 hours', '7d' => '7 days'] as $v => $l)
                 <button type="button" data-range="{{ $v }}" aria-pressed="{{ $defaultRange === $v ? 'true' : 'false' }}">{{ $l }}</button>
             @endforeach
         </div>

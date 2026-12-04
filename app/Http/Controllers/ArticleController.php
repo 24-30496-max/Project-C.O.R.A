@@ -26,7 +26,7 @@ class ArticleController extends Controller
                 $w->where('title', 'like', $like)->orWhere('summary', 'like', $like);
             }))
             ->orderByDesc('published_at')
-            ->select(['id', 'title', 'slug', 'category', 'summary', 'reading_minutes', 'published_at', 'image', 'image_alt', 'likes_count'])
+            ->select(['id', 'title', 'slug', 'category', 'summary', 'reading_minutes', 'published_at', 'image', 'image_alt', 'cover_image_path', 'cover_image_alt'])
             ->simplePaginate(9)
             ->withQueryString();
 
@@ -46,7 +46,7 @@ class ArticleController extends Controller
         $related = Article::published()
             ->where('id', '!=', $article->id)
             ->where('category', $article->category)
-            ->limit(2)->get(['id', 'title', 'slug', 'category', 'summary', 'reading_minutes', 'published_at', 'image', 'image_alt']);
+            ->limit(2)->get(['id', 'title', 'slug', 'category', 'summary', 'reading_minutes', 'published_at', 'image', 'image_alt', 'cover_image_path', 'cover_image_alt']);
 
         $views = PageView::where('article_id', $article->id)->count();
 

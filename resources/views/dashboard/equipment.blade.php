@@ -46,13 +46,13 @@
         <div class="form-actions">
             <form method="post" action="{{ route('dashboard.equipment.stop') }}" data-confirm="Stop all greenhouse equipment now?">
                 @csrf
-                <button class="btn btn-danger-solid" type="submit" @disabled(! $dev['exists'] || ! $dev['online'] || $dev['emergency_locked'])>Stop everything</button>
+                <button class="btn btn-danger-solid" type="submit" @disabled(! $dev['exists'] || ! $dev['online'] || $dev['emergency_locked'])>Stop Everything</button>
             </form>
             @can('administer')
                 @if ($locked)
                     <form method="post" action="{{ route('dashboard.equipment.release') }}" data-confirm="Only unlock after the cause is fixed. Unlock the emergency stop?">
                         @csrf
-                        <button class="btn btn-danger" type="submit">Unlock emergency stop</button>
+                        <button class="btn btn-danger" type="submit">Unlock Emergency Stop</button>
                     </form>
                 @endif
             @endcan

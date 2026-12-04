@@ -6,13 +6,17 @@
 <div class="page-head">
     <div>
         <h1>Alerts</h1>
-        <p>
-            Sensor readings outside target thresholds appear below.<br>
-            Acknowledge active alerts after inspection; they clear once levels normalize.
-        </p>
+        <p>Sensor readings outside target thresholds appear below. Resolved alerts remain available for 30 days before automatic archiving.</p>
     </div>
 </div>
-<section aria-labelledby="open-h" class="cmd-block">
+
+<div class="tabs" role="tablist" aria-label="Alert status">
+    <a class="btn btn-sm" href="#active" role="tab">Active ({{ $open->count() }})</a>
+    <a class="btn btn-sm" href="#resolved" role="tab">Resolved ({{ $history->count() }})</a>
+    <a class="btn btn-sm" href="#archived" role="tab">Archived ({{ $archived->count() }})</a>
+</div>
+
+<section id="active" aria-labelledby="open-h" class="cmd-block">
     <div class="section-head"><h2 id="open-h">Active now</h2></div>
     @forelse ($open as $a)
         <div class="alert-row {{ $a->severity }}">
@@ -31,10 +35,10 @@
     @endforelse
 </section>
 
-<section aria-labelledby="past-h" class="cmd-block">
-    <div class="section-head"><h2 id="past-h">Resolved</h2></div>
+<section id="resolved" aria-labelledby="past-h" class="cmd-block">
+    <div class="section-head"><h2 id="past-h">Resolved in the last 30 days</h2></div>
     @if ($history->isEmpty())
-        <p class="empty">Resolved alerts will be listed here.</p>
+        <p class="empty">Resolved alerts from the last 30 days will be listed here.</p>
     @else
         <div class="table-wrap"><table class="data">
             <thead><tr><th>Alert</th><th>Details</th><th>Opened</th><th>Resolved</th></tr></thead>
@@ -50,6 +54,28 @@
             </tbody>
         </table></div>
         {{ $history->links() }}
+    @endif
+</section>
+
+<section id="archived" aria-labelledby="archived-h" class="cmd-block">
+    <div class="section-head"><h2 id="archived-h">Archived alerts</h2></div>
+    @if ($archived->isEmpty())
+        <p class="empty">Alerts older than 30 days will appear here after the archive schedule runs.</p>
+    @else
+        <div class="table-wrap"><table class="data">
+            <thead><tr><th>Alert</th><th>Details</th><th>Resolved</th><th>Archived</th></tr></thead>
+            <tbody>
+            @foreach ($archived as $a)
+                <tr>
+                    <td><span class="chip chip-mute">{{ $a->message }}</span></td>
+                    <td>{{ $a->detail }}</td>
+                    <td class="nowrap">{{ $a->resolved_at?->format('M j, Y, g:i a') ?? '–' }}</td>
+                    <td class="nowrap">{{ $a->archived_at?->format('M j, Y, g:i a') ?? '–' }}</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table></div>
+        {{ $archived->links() }}
     @endif
 </section>
 </div>

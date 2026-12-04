@@ -9,6 +9,9 @@ use App\Services\SmsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -48,27 +51,96 @@ class ProfileController extends Controller
             : 'Profile saved.');
     }
 
-    public function updatePassword(Request $request): RedirectResponse
+    public function updatePassword(Request $request, SmsService $sms): RedirectResponse
     {
-        $request->validate([
-            'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers(), 'different:current_password'],
-        ]);
+        $user = $request->user();
+        $hasOtp = filled($request->input('password_otp'));
+        $rules = [
+            'password_otp' => ['nullable', 'digits:6'],
+        ];
+        if (! $hasOtp) {
+            $rules += [
+                'current_password' => ['required', 'current_password'],
+                'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers(), 'different:current_password'],
+            ];
+        } else {
+            $rules += [
+                'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
+            ];
+        }
+        $data = $request->validate($rules);
 
-        $request->user()->forceFill(['password' => $request->input('password')])->save();
+        $key = 'password-otp:'.$user->id;
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            return back()->withErrors(['password_otp' => 'Too many verification attempts. Try again in '.RateLimiter::availableIn($key).' seconds.'])->withInput();
+        }
+
+        if (! filled($data['password_otp'] ?? null)) {
+            if (RateLimiter::tooManyAttempts($key.':send', 3)) {
+                return back()->withErrors(['password_otp' => 'Too many verification messages requested. Try again in '.RateLimiter::availableIn($key.':send').' seconds.'])->withInput();
+            }
+
+            $otp = (string) random_int(100000, 999999);
+            $channel = $this->sendPasswordOtp($user, $otp, $sms);
+            if (! $channel) {
+                return back()->withErrors(['password_otp' => 'We could not send a verification code. Verify your email or add a registered SMS number first.'])->withInput();
+            }
+
+            RateLimiter::hit($key.':send', 600);
+            $user->forceFill([
+                'password_change_otp_hash' => Hash::make($otp),
+                'password_change_otp_expires_at' => now()->addMinutes(10),
+                'password_change_otp_sent_at' => now(),
+            ])->save();
+
+            return back()->with('password_otp_required', true)->with('status', 'A 6-digit verification code was sent via '.$channel.'. Enter it below to finish changing your password.');
+        }
+
+        RateLimiter::hit($key, 600);
+        if (! $user->password_change_otp_expires_at || $user->password_change_otp_expires_at->isPast()
+            || ! Hash::check($data['password_otp'], (string) $user->password_change_otp_hash)) {
+            return back()->withErrors(['password_otp' => 'That verification code is invalid or expired. Request a new code and try again.'])->withInput();
+        }
+
+        $user->forceFill([
+            'password' => $data['password'],
+            'password_change_otp_hash' => null,
+            'password_change_otp_expires_at' => null,
+            'password_change_otp_sent_at' => null,
+        ])->save();
+        RateLimiter::clear($key);
         ActivityLog::record('profile.password', 'Password changed');
 
         return back()->with('status', 'Password changed.');
     }
 
+    private function sendPasswordOtp(User $user, string $otp, SmsService $sms): ?string
+    {
+        $message = config('app.name', 'Project C.O.R.A.').': your password-change verification code is '.$otp.'. It expires in 10 minutes.';
+        if ($user->hasVerifiedEmail()) {
+            Mail::raw($message, function ($mail) use ($user): void {
+                $mail->to($user->email)->subject('Password change verification code');
+            });
+
+            return 'your verified email';
+        }
+
+        if ($user->phone && $sms->enabled() && $sms->send($user->phone, $message, 'password_otp', $user->id)) {
+            return 'your registered SMS number';
+        }
+
+        return null;
+    }
+
     public function updatePreferences(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'chart_range' => ['required', Rule::in(['6h', '24h', '7d'])],
             'temp_unit' => ['required', Rule::in(['c', 'f'])],
         ]);
 
-        $request->user()->forceFill(['preferences' => $data])->save();
+        $preferences = $request->user()->preferences ?? [];
+        $preferences['temp_unit'] = $data['temp_unit'];
+        $request->user()->forceFill(['preferences' => $preferences])->save();
 
         return back()->with('status', 'Preferences saved.');
     }

@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DashboardController extends Controller
 {
-    private const RANGES = ['6h' => [6, 60], '24h' => [24, 300], '7d' => [168, 1800]]; // hours, seconds per chart point
+    private const RANGES = ['1h' => [1, 15], '6h' => [6, 60], '24h' => [24, 300], '7d' => [168, 1800]]; // hours, seconds per chart point
 
     public function __construct(private DashboardData $data)
     {
@@ -119,11 +119,12 @@ class DashboardController extends Controller
         }, 'greenhouse-readings-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function alerts(): View
+    public function alerts(Request $request): View
     {
         return view('dashboard.alerts', [
             'open' => Alert::open()->with('acknowledger:id,name')->orderByRaw("CASE severity WHEN 'critical' THEN 0 ELSE 1 END")->orderByDesc('opened_at')->get(),
-            'history' => Alert::whereNotNull('resolved_at')->orderByDesc('resolved_at')->simplePaginate(15),
+            'history' => Alert::resolved()->with('acknowledger:id,name')->where('resolved_at', '>=', now()->subDays(30))->orderByDesc('resolved_at')->simplePaginate(15, ['*'], 'resolved_page'),
+            'archived' => Alert::archived()->with('acknowledger:id,name')->orderByDesc('archived_at')->simplePaginate(15, ['*'], 'archived_page'),
         ]);
     }
 

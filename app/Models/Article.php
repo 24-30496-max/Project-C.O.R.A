@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 class Article extends Model
 {
     protected $fillable = [
-        'title', 'slug', 'category', 'summary', 'body', 'image', 'image_alt',
+        'title', 'slug', 'category', 'summary', 'body', 'image', 'image_alt', 'cover_image_path', 'cover_image_alt',
         'reading_minutes', 'is_published', 'published_at',
     ];
 

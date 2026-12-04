@@ -10,7 +10,11 @@
         <p class="meta">{{ $article->reading_minutes }} min read · {{ $article->published_at?->format('F j, Y') }} · {{ number_format($views) }} {{ \Illuminate\Support\Str::plural('view', $views) }}</p>
     </header>
 
-    @if ($article->image)
+    @if ($article->cover_image_path)
+        <figure class="article-figure">
+            <img src="{{ asset('storage/'.$article->cover_image_path) }}" alt="{{ $article->cover_image_alt ?: $article->title }}" width="720" height="300">
+        </figure>
+    @elseif ($article->image)
         <figure class="article-figure">
             <img src="{{ asset($article->image) }}" alt="{{ $article->image_alt }}" width="720" height="300">
         </figure>

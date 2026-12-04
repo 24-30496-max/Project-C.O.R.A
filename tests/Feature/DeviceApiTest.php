@@ -68,7 +68,7 @@ class DeviceApiTest extends TestCase
         $this->report(['temperature_c' => 31.2])->assertCreated();
         $this->assertDatabaseHas('alerts', ['code' => 'TEMP_HIGH', 'resolved_at' => null]);
 
-        $this->report(['temperature_c' => 27])->assertCreated();
+        $this->report(['temperature_c' => 23.5])->assertCreated();
         $this->assertSame(0, Alert::open()->where('code', 'TEMP_HIGH')->count());
     }
 

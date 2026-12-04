@@ -31,7 +31,15 @@
                 @include('partials.field', ['name' => 'password', 'label' => 'New password', 'type' => 'password', 'auto' => 'new-password', 'required' => true, 'hint' => 'At least 8 characters, with letters and numbers.'])
                 @include('partials.field', ['name' => 'password_confirmation', 'label' => 'Repeat new password', 'type' => 'password', 'auto' => 'new-password', 'required' => true])
             </div>
-            <div class="form-actions"><button class="btn btn-primary" type="submit">Change password</button></div>
+            @if (session('password_otp_required') || $errors->has('password_otp'))
+                <div class="field mt-2">
+                    <label for="password_otp">6-digit verification code</label>
+                    <input id="password_otp" name="password_otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" @error('password_otp') aria-invalid="true" @enderror>
+                    <p class="hint">Enter the code sent to your verified email or registered SMS number. It expires in 10 minutes.</p>
+                    @error('password_otp')<p class="error">{{ $message }}</p>@enderror
+                </div>
+            @endif
+            <div class="form-actions"><button class="btn btn-primary" type="submit">{{ session('password_otp_required') || $errors->has('password_otp') ? 'Verify code and change password' : 'Send verification code' }}</button></div>
         </form>
 
         <form class="form-card" method="post" action="{{ route('profile.sms') }}" novalidate>
@@ -58,14 +66,6 @@
         <form class="form-card" method="post" action="{{ route('profile.preferences') }}" novalidate>
             @csrf @method('PUT')
             <h2>Preferences</h2>
-            <div class="field mt-2">
-                <label for="chart_range">Default chart period</label>
-                <select id="chart_range" name="chart_range">
-                    @foreach (['6h' => 'Last 6 hours', '24h' => 'Last 24 hours', '7d' => 'Last 7 days'] as $v => $l)
-                        <option value="{{ $v }}" @selected(old('chart_range', $user->pref('chart_range', '24h')) === $v)>{{ $l }}</option>
-                    @endforeach
-                </select>
-            </div>
             <div class="field">
                 <label for="temp_unit">Temperature unit</label>
                 <select id="temp_unit" name="temp_unit">

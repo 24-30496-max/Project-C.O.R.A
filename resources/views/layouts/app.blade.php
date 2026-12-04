@@ -40,13 +40,13 @@
         </div>
         <nav class="sidebar-nav" id="site-nav" aria-label="Dashboard">
             <div class="side-group">
-                <h2>Greenhouse</h2>
+                <h2>Greenhouse Operations</h2>
                 <ul class="side-nav">
                     <li><a href="{{ route('dashboard') }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif>Live readings</a></li>
                     <li><a href="{{ route('dashboard.history') }}" @if (request()->routeIs('dashboard.history')) aria-current="page" @endif>History</a></li>
                     <li><a href="{{ route('dashboard.alerts') }}" @if (request()->routeIs('dashboard.alerts')) aria-current="page" @endif>Alerts <span class="badge" id="alert-count" @if (! $openAlerts) hidden @endif>{{ $openAlerts }}</span></a></li>
                     <li><a href="{{ route('dashboard.equipment') }}" @if (request()->routeIs('dashboard.equipment')) aria-current="page" @endif>Equipment</a></li>
-                    <li><a href="{{ route('dashboard.targets') }}" @if (request()->routeIs('dashboard.targets')) aria-current="page" @endif>Target ranges</a></li>
+                    <li><a href="{{ route('dashboard.targets') }}" @if (request()->routeIs('dashboard.targets')) aria-current="page" @endif>Target ranges @cannot('administer')<span class="badge badge-view">View Only</span>@endcannot</a></li>
                 </ul>
             </div>
             @can('administer')
@@ -66,7 +66,7 @@
                 </div>
             @endcan
         </nav>
-        <p class="sidebar-foot">Project C.O.R.A.<br>Crop Observation &amp; Responsive Automation</p>
+        <span class="sidebar-role">{{ auth()->user()->isOwner() ? 'Owner / Admin' : 'Farm Staff' }}</span>
     </aside>
     <div class="app-main" id="main">
         <div class="topbar">

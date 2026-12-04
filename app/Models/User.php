@@ -31,6 +31,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'is_approved' => 'boolean',
             'sms_alerts' => 'boolean',
             'preferences' => 'array',
+            'password_change_otp_expires_at' => 'datetime',
+            'password_change_otp_sent_at' => 'datetime',
         ];
     }
 

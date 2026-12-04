@@ -33,11 +33,19 @@
                 </label>
             </td>
             <td>
-                <form id="{{ $fid }}" method="post" action="{{ route('admin.users.update', $u) }}">@csrf @method('PATCH')<button class="btn btn-sm" type="submit">Save</button></form>
+                <form id="{{ $fid }}" method="post" action="{{ route('admin.users.update', $u) }}" data-approval-form data-user-name="{{ $u->name }}" data-current-approved="{{ $u->is_approved ? '1' : '0' }}">@csrf @method('PATCH')<button class="btn btn-sm" type="submit">Save</button></form>
             </td>
         </tr>
     @endforeach
     </tbody>
 </table></div>
+<dialog id="approval-dialog" class="form-card" aria-labelledby="approval-dialog-title">
+    <h2 id="approval-dialog-title">Confirm dashboard approval</h2>
+    <p id="approval-dialog-message" class="mt-1"></p>
+    <div class="form-actions">
+        <button class="btn" type="button" data-approval-cancel>Cancel</button>
+        <button class="btn btn-primary" type="button" data-approval-confirm>Approve access</button>
+    </div>
+</dialog>
 {{ $users->links() }}
 @endsection
