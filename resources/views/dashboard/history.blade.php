@@ -8,7 +8,7 @@
 @endphp
 
 @section('content')
-<div id="history" class="cmd" data-url="{{ route('dashboard.api.history') }}" data-first="{{ $first }}" data-range="{{ $defaultRange }}" data-temp-unit="{{ $unit }}" data-labels="{{ json_encode($labels) }}">
+<div id="history" class="cmd" data-url="{{ route('dashboard.api.history') }}" data-telemetry="history" data-first="{{ $first }}" data-range="{{ $defaultRange }}" data-temp-unit="{{ $unit }}" data-labels="{{ json_encode($labels) }}">
     <div class="page-head">
         <h1>History</h1>
         <p>How each reading changed over time. The green band is the target range.</p>

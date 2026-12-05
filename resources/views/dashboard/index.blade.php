@@ -52,7 +52,7 @@
         <div class="section-head"><h2 id="metrics-h">Sensors</h2><p class="cmd-legend" aria-hidden="true"><span class="status status-ok">In range</span><span class="status status-warn">Out of range</span><span class="status status-crit">Critical</span></p></div>
         <div class="metric-grid">
             @foreach ($snapshot['metrics'] as $m)
-                <article class="metric" data-metric="{{ $m['key'] }}" data-status="{{ $m['status'] }}">
+                <article class="metric" data-metric="{{ $m['key'] }}" data-telemetry="{{ $m['key'] }}" data-status="{{ $m['status'] }}">
                     <header>
                         <h3>{{ $m['label'] }}</h3>
                         <span data-chip class="chip @if ($m['status'] === 'ok') chip-ok @elseif (in_array($m['status'], ['low', 'high'])) chip-warn @elseif ($m['status'] === 'critical') chip-bad @else chip-mute @endif">{{ $m['status_text'] }}</span>
@@ -76,7 +76,7 @@
         <div class="section-head"><h2 id="equip-h">Equipment</h2><a class="btn btn-sm" href="{{ route('dashboard.equipment') }}">Control equipment</a></div>
         <div class="equip-grid">
             @foreach ($snapshot['equipment'] as $e)
-                <div class="equip" data-equip="{{ $e['key'] }}">
+                <div class="equip" data-equip="{{ $e['key'] }}" data-actuator="{{ $e['key'] }}">
                     <h3>{{ $e['label'] }}</h3>
                     <p class="state"><span class="lamp @if ($e['is_on']) on @endif" data-lamp></span><span data-state>{{ $e['state'] }}</span></p>
                     <p class="meta" data-pending @if (! $e['pending']) hidden @endif>Waiting for the controller to confirm.</p>

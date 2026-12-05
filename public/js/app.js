@@ -82,6 +82,22 @@
     window.addEventListener('pagehide', report);
   }
 
+  function subscribeTelemetry() {
+    if (!window.Echo || typeof window.Echo.channel !== 'function') { return; }
+    window.Echo.channel('greenhouse.esp32-01').listen('.telemetry.updated', function (event) {
+      var payload = event.payload || event;
+      var live = document.getElementById('live');
+      if (live && payload.metrics) {
+        window.dispatchEvent(new CustomEvent('cora:telemetry', { detail: payload }));
+      }
+      var history = document.getElementById('history');
+      if (history) {
+        window.dispatchEvent(new CustomEvent('cora:telemetry', { detail: payload }));
+      }
+    });
+  }
+  subscribeTelemetry();
+
   // Target ranges: live card calibration state & summary count
   var targetsForm = document.querySelector('[data-targets-form]');
   if (targetsForm) {

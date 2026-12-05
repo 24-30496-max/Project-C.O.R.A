@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\DeviceV1Controller;
+use App\Http\Controllers\Api\TelemetryController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -14,6 +15,8 @@ Route::prefix('device')->middleware(['device.key', 'throttle:device'])->group(fu
     Route::post('/readings', [DeviceController::class, 'readings']);
     Route::post('/commands/{command}/ack', [DeviceController::class, 'ack'])->whereNumber('command');
 });
+
+Route::post('/devices/telemetry', [TelemetryController::class, 'store'])->middleware(['device.key', 'throttle:device']);
 
 // Device API v1 (spec section 6). The /api/device/* routes above stay as the legacy contract.
 Route::prefix('v1/device')->middleware(['auth.device', 'throttle:device'])->group(function () {

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\EquipmentCommandSent;
 use App\Exceptions\CommandRejected;
 use App\Models\ActivityLog;
 use App\Models\Alert;
@@ -72,6 +73,7 @@ class EquipmentService
             ['equipment' => $equipment->key, 'action' => $command->action],
             $user,
         );
+        EquipmentCommandSent::dispatch('esp32-01', $equipment->key, $on);
 
         return $command;
     }
@@ -90,6 +92,7 @@ class EquipmentService
         ]);
 
         ActivityLog::record('equipment.emergency_stop', $user->name.' requested an emergency stop', [], $user);
+        EquipmentCommandSent::dispatch('esp32-01', 'emergency_stop', true);
 
         return $command;
     }
@@ -111,6 +114,7 @@ class EquipmentService
         ]);
 
         ActivityLog::record('equipment.emergency_release', $user->name.' requested to unlock the emergency stop', [], $user);
+        EquipmentCommandSent::dispatch('esp32-01', 'emergency_stop', false);
 
         return $command;
     }

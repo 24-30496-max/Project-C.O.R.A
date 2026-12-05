@@ -20,7 +20,7 @@
 
     <div class="equip-grid cmd-block">
         @foreach ($snapshot['equipment'] as $e)
-            <div class="equip" data-equip="{{ $e['key'] }}">
+            <div class="equip" data-equip="{{ $e['key'] }}" data-actuator="{{ $e['key'] }}">
                 <h3>{{ $e['label'] }}</h3>
                 <p class="state"><span class="lamp @if ($e['is_on']) on @endif" data-lamp></span><span data-state>{{ $e['state'] }}</span></p>
                 <p class="meta">
