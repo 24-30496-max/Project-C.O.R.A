@@ -1,5 +1,7 @@
 <a class="post-card" href="<?php echo e(route('articles.show', $article)); ?>">
-    <?php if($article->image): ?>
+    <?php if($article->cover_image_path): ?>
+        <img src="<?php echo e(asset('storage/'.$article->cover_image_path)); ?>" alt="<?php echo e($article->cover_image_alt ?: $article->title); ?>" width="720" height="300" loading="lazy">
+    <?php elseif($article->image): ?>
         <img src="<?php echo e(asset($article->image)); ?>" alt="" width="720" height="300" loading="lazy">
     <?php else: ?>
         <div class="thumb" aria-hidden="true"><?php echo e($article->category); ?></div>

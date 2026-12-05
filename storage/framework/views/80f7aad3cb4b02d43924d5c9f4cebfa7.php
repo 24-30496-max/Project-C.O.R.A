@@ -22,7 +22,7 @@
     </div>
     <div class="cluster mb-2">
         <div class="tabs" id="range-tabs" role="group" aria-label="Period">
-            <?php $__currentLoopData = ['6h' => '6 hours', '24h' => '24 hours', '7d' => '7 days']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $v => $l): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+            <?php $__currentLoopData = ['1h' => '1 hour', '6h' => '6 hours', '24h' => '24 hours', '7d' => '7 days']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $v => $l): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                 <button type="button" data-range="<?php echo e($v); ?>" aria-pressed="<?php echo e($defaultRange === $v ? 'true' : 'false'); ?>"><?php echo e($l); ?></button>
             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
         </div>

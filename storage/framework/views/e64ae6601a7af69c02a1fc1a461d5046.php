@@ -45,13 +45,13 @@
         <div class="form-actions">
             <form method="post" action="<?php echo e(route('dashboard.equipment.stop')); ?>" data-confirm="Stop all greenhouse equipment now?">
                 <?php echo csrf_field(); ?>
-                <button class="btn btn-danger-solid" type="submit" <?php if(! $dev['exists'] || ! $dev['online'] || $dev['emergency_locked']): echo 'disabled'; endif; ?>>Stop everything</button>
+                <button class="btn btn-danger-solid" type="submit" <?php if(! $dev['exists'] || ! $dev['online'] || $dev['emergency_locked']): echo 'disabled'; endif; ?>>Stop Everything</button>
             </form>
             <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->check('administer')): ?>
                 <?php if($locked): ?>
                     <form method="post" action="<?php echo e(route('dashboard.equipment.release')); ?>" data-confirm="Only unlock after the cause is fixed. Unlock the emergency stop?">
                         <?php echo csrf_field(); ?>
-                        <button class="btn btn-danger" type="submit">Unlock emergency stop</button>
+                        <button class="btn btn-danger" type="submit">Unlock Emergency Stop</button>
                     </form>
                 <?php endif; ?>
             <?php endif; ?>

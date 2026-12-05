@@ -40,13 +40,13 @@
         </div>
         <nav class="sidebar-nav" id="site-nav" aria-label="Dashboard">
             <div class="side-group">
-                <h2>Greenhouse</h2>
+                <h2>Greenhouse Operations</h2>
                 <ul class="side-nav">
                     <li><a href="<?php echo e(route('dashboard')); ?>" <?php if(request()->routeIs('dashboard')): ?> aria-current="page" <?php endif; ?>>Live readings</a></li>
                     <li><a href="<?php echo e(route('dashboard.history')); ?>" <?php if(request()->routeIs('dashboard.history')): ?> aria-current="page" <?php endif; ?>>History</a></li>
                     <li><a href="<?php echo e(route('dashboard.alerts')); ?>" <?php if(request()->routeIs('dashboard.alerts')): ?> aria-current="page" <?php endif; ?>>Alerts <span class="badge" id="alert-count" <?php if(! $openAlerts): ?> hidden <?php endif; ?>><?php echo e($openAlerts); ?></span></a></li>
                     <li><a href="<?php echo e(route('dashboard.equipment')); ?>" <?php if(request()->routeIs('dashboard.equipment')): ?> aria-current="page" <?php endif; ?>>Equipment</a></li>
-                    <li><a href="<?php echo e(route('dashboard.targets')); ?>" <?php if(request()->routeIs('dashboard.targets')): ?> aria-current="page" <?php endif; ?>>Target ranges</a></li>
+                    <li><a href="<?php echo e(route('dashboard.targets')); ?>" <?php if(request()->routeIs('dashboard.targets')): ?> aria-current="page" <?php endif; ?>>Target ranges <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->denies('administer')): ?><span class="badge badge-view">View Only</span><?php endif; ?></a></li>
                 </ul>
             </div>
             <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->check('administer')): ?>
@@ -66,7 +66,7 @@
                 </div>
             <?php endif; ?>
         </nav>
-        <p class="sidebar-foot">Project C.O.R.A.<br>Crop Observation &amp; Responsive Automation</p>
+        <span class="sidebar-role"><?php echo e(auth()->user()->isOwner() ? 'Owner / Admin' : 'Farm Staff'); ?></span>
     </aside>
     <div class="app-main" id="main">
         <div class="topbar">
