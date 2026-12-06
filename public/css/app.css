@@ -466,6 +466,13 @@ td.num { font-family: var(--font-data); font-size: 0.85em; }
 .lamp.on { background: var(--ok); box-shadow: 0 0 0 4px var(--ok-bg); }
 .equip .meta { font-size: var(--step--1); color: var(--mute); }
 .equip form { margin-top: auto; }
+.metric-chart, .metric-chart canvas, .metric-chart svg { transition: opacity .2s ease, transform .35s ease; }
+.metric-chart.is-updating { opacity: .72; }
+.equip [data-lamp] { transition: background-color .25s ease, box-shadow .25s ease, transform .25s ease; }
+.equip [data-state] { transition: color .25s ease; }
+.equip.is-pending { transform: translateY(-1px); }
+.equip.is-pending [data-lamp] { animation: cora-pulse 1s ease-in-out infinite; }
+@keyframes cora-pulse { 50% { transform: scale(1.18); opacity: .62; } }
 .danger-zone { border: 1.5px solid var(--crit-line); border-radius: var(--radius-lg); padding: 1.35rem; background: var(--surface); }
 .danger-zone h2, .danger-zone h3 { color: var(--crit-ink); }
 

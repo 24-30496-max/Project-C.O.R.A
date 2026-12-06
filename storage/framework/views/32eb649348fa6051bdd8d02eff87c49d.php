@@ -51,7 +51,7 @@
         <div class="section-head"><h2 id="metrics-h">Sensors</h2><p class="cmd-legend" aria-hidden="true"><span class="status status-ok">In range</span><span class="status status-warn">Out of range</span><span class="status status-crit">Critical</span></p></div>
         <div class="metric-grid">
             <?php $__currentLoopData = $snapshot['metrics']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $m): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                <article class="metric" data-metric="<?php echo e($m['key']); ?>" data-status="<?php echo e($m['status']); ?>">
+                <article class="metric" data-metric="<?php echo e($m['key']); ?>" data-telemetry="<?php echo e($m['key']); ?>" data-status="<?php echo e($m['status']); ?>">
                     <header>
                         <h3><?php echo e($m['label']); ?></h3>
                         <span data-chip class="chip <?php if($m['status'] === 'ok'): ?> chip-ok <?php elseif(in_array($m['status'], ['low', 'high'])): ?> chip-warn <?php elseif($m['status'] === 'critical'): ?> chip-bad <?php else: ?> chip-mute <?php endif; ?>"><?php echo e($m['status_text']); ?></span>
@@ -75,7 +75,7 @@
         <div class="section-head"><h2 id="equip-h">Equipment</h2><a class="btn btn-sm" href="<?php echo e(route('dashboard.equipment')); ?>">Control equipment</a></div>
         <div class="equip-grid">
             <?php $__currentLoopData = $snapshot['equipment']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $e): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                <div class="equip" data-equip="<?php echo e($e['key']); ?>">
+                <div class="equip" data-equip="<?php echo e($e['key']); ?>" data-actuator="<?php echo e($e['key']); ?>">
                     <h3><?php echo e($e['label']); ?></h3>
                     <p class="state"><span class="lamp <?php if($e['is_on']): ?> on <?php endif; ?>" data-lamp></span><span data-state><?php echo e($e['state']); ?></span></p>
                     <p class="meta" data-pending <?php if(! $e['pending']): ?> hidden <?php endif; ?>>Waiting for the controller to confirm.</p>

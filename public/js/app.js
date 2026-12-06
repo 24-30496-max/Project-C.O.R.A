@@ -82,19 +82,32 @@
     window.addEventListener('pagehide', report);
   }
 
+  // Optimistic equipment command feedback.
+  document.querySelectorAll('[data-actuator-form]').forEach(function (form) {
+    form.addEventListener('submit', function () {
+      var button = form.querySelector('[data-actuator-button]');
+      var card = form.closest('[data-actuator]');
+      var pending = card && card.querySelector('[data-pending]');
+      if (button) {
+        button.disabled = true;
+        button.dataset.previousLabel = button.textContent;
+        button.textContent = 'Turning on...';
+        if (form.querySelector('input[name="on"]')?.value === '0') { button.textContent = 'Turning off...'; }
+      }
+      if (pending) { pending.hidden = false; pending.textContent = 'Sending command to controller...'; }
+    });
+  });
+
   function subscribeTelemetry() {
     if (!window.Echo || typeof window.Echo.channel !== 'function') { return; }
-    window.Echo.channel('greenhouse.esp32-01').listen('.telemetry.updated', function (event) {
-      var payload = event.payload || event;
-      var live = document.getElementById('live');
-      if (live && payload.metrics) {
+    window.Echo.channel('greenhouse.esp32-01')
+      .listen('.telemetry.updated', function (event) {
+        var payload = event.payload || event;
         window.dispatchEvent(new CustomEvent('cora:telemetry', { detail: payload }));
-      }
-      var history = document.getElementById('history');
-      if (history) {
-        window.dispatchEvent(new CustomEvent('cora:telemetry', { detail: payload }));
-      }
-    });
+      })
+      .listen('.equipment.command', function (event) {
+        window.dispatchEvent(new CustomEvent('cora:equipment-command', { detail: event }));
+      });
   }
   subscribeTelemetry();
 

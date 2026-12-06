@@ -114,6 +114,19 @@ Route::middleware(['auth', 'verified', 'can:use-dashboard'])->prefix('dashboard'
 | Owner/Admin area
 |--------------------------------------------------------------------------
 */
+// Owner Task Management
+Route::middleware(['auth', 'verified', 'can:administer'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/tasks', [App\Http\Controllers\Admin\TaskController::class, 'index'])->name('tasks.index');
+    Route::post('/tasks', [App\Http\Controllers\Admin\TaskController::class, 'store'])->name('tasks.store');
+    Route::delete('/tasks/{task}', [App\Http\Controllers\Admin\TaskController::class, 'destroy'])->name('tasks.destroy');
+});
+
+// Staff Dashboard Task Operations
+Route::middleware(['auth', 'verified', 'can:use-dashboard'])->prefix('dashboard')->name('dashboard.')->group(function () {
+    Route::get('/tasks', [App\Http\Controllers\Dashboard\TaskController::class, 'index'])->name('tasks.index');
+    Route::patch('/tasks/{task}', [App\Http\Controllers\Dashboard\TaskController::class, 'update'])->name('tasks.update');
+});
+
 Route::middleware(['auth', 'verified', 'can:administer'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [Admin\AnalyticsController::class, 'index'])->name('analytics');
 

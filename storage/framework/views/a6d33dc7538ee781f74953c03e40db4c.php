@@ -7,12 +7,19 @@
     <title><?php echo $__env->yieldContent('title'); ?> | Project C.O.R.A.</title>
     <meta name="theme-color" content="#0a271e">
     <meta name="csrf-token" content="<?php echo e(csrf_token()); ?>">
+    <meta name="reverb-key" content="<?php echo e(config('broadcasting.connections.reverb.key')); ?>">
+    <meta name="reverb-host" content="<?php echo e(config('broadcasting.connections.reverb.options.host')); ?>">
+    <meta name="reverb-port" content="<?php echo e(config('broadcasting.connections.reverb.options.port')); ?>">
+    <meta name="reverb-scheme" content="<?php echo e(config('broadcasting.connections.reverb.options.scheme')); ?>">
     <?php if(request()->attributes->get('view_token')): ?><meta name="view-token" content="<?php echo e(request()->attributes->get('view_token')); ?>"><?php endif; ?>
     <link rel="icon" href="<?php echo e(asset('img/logo.svg')); ?>" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@500;600&display=swap">
     <link rel="stylesheet" href="<?php echo e(asset('css/app.css')); ?>?v=<?php echo e(filemtime(public_path('css/app.css'))); ?>">
+    <script src="<?php echo e(asset('js/vendor/pusher.min.js')); ?>" defer></script>
+    <script src="<?php echo e(asset('js/vendor/echo.iife.js')); ?>" defer></script>
+    <script src="<?php echo e(asset('js/vendor/echo-init.js')); ?>" defer></script>
     <script src="<?php echo e(asset('js/app.js')); ?>" defer></script>
     <?php echo $__env->yieldPushContent('head'); ?>
 </head>
@@ -46,6 +53,7 @@
                     <li><a href="<?php echo e(route('dashboard.history')); ?>" <?php if(request()->routeIs('dashboard.history')): ?> aria-current="page" <?php endif; ?>>History</a></li>
                     <li><a href="<?php echo e(route('dashboard.alerts')); ?>" <?php if(request()->routeIs('dashboard.alerts')): ?> aria-current="page" <?php endif; ?>>Alerts <span class="badge" id="alert-count" <?php if(! $openAlerts): ?> hidden <?php endif; ?>><?php echo e($openAlerts); ?></span></a></li>
                     <li><a href="<?php echo e(route('dashboard.equipment')); ?>" <?php if(request()->routeIs('dashboard.equipment')): ?> aria-current="page" <?php endif; ?>>Equipment</a></li>
+<li><a href="<?php echo e(route('dashboard.tasks.index')); ?>" <?php if(request()->routeIs('dashboard.tasks.*')): ?> aria-current="page" <?php endif; ?>>My tasks</a></li>
                     <li><a href="<?php echo e(route('dashboard.targets')); ?>" <?php if(request()->routeIs('dashboard.targets')): ?> aria-current="page" <?php endif; ?>>Target ranges <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->denies('administer')): ?><span class="badge badge-view">View Only</span><?php endif; ?></a></li>
                 </ul>
             </div>
@@ -61,6 +69,7 @@
                         <li><a href="<?php echo e(route('admin.messages')); ?>" <?php if(request()->routeIs('admin.messages*')): ?> aria-current="page" <?php endif; ?>>Messages <?php if($unreadMessages): ?><span class="badge"><?php echo e($unreadMessages); ?></span><?php endif; ?></a></li>
                         <li><a href="<?php echo e(route('admin.audit')); ?>" <?php if(request()->routeIs('admin.audit')): ?> aria-current="page" <?php endif; ?>>Audit trail</a></li>
                         <li><a href="<?php echo e(route('admin.sms')); ?>" <?php if(request()->routeIs('admin.sms')): ?> aria-current="page" <?php endif; ?>>SMS log</a></li>
+<li><a href="<?php echo e(route('admin.tasks.index')); ?>" <?php if(request()->routeIs('admin.tasks.*')): ?> aria-current="page" <?php endif; ?>>Tasks</a></li>
                         <li><a href="<?php echo e(route('admin.errors')); ?>" <?php if(request()->routeIs('admin.errors')): ?> aria-current="page" <?php endif; ?>>Error log</a></li>
                     </ul>
                 </div>

@@ -7,12 +7,19 @@
     <title>@yield('title') | Project C.O.R.A.</title>
     <meta name="theme-color" content="#0a271e">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="reverb-key" content="{{ config('broadcasting.connections.reverb.key') }}">
+    <meta name="reverb-host" content="{{ config('broadcasting.connections.reverb.options.host') }}">
+    <meta name="reverb-port" content="{{ config('broadcasting.connections.reverb.options.port') }}">
+    <meta name="reverb-scheme" content="{{ config('broadcasting.connections.reverb.options.scheme') }}">
     @if (request()->attributes->get('view_token'))<meta name="view-token" content="{{ request()->attributes->get('view_token') }}">@endif
     <link rel="icon" href="{{ asset('img/logo.svg') }}" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@500;600&display=swap">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
+    <script src="{{ asset('js/vendor/pusher.min.js') }}" defer></script>
+    <script src="{{ asset('js/vendor/echo.iife.js') }}" defer></script>
+    <script src="{{ asset('js/vendor/echo-init.js') }}" defer></script>
     <script src="{{ asset('js/app.js') }}" defer></script>
     @stack('head')
 </head>
@@ -46,6 +53,7 @@
                     <li><a href="{{ route('dashboard.history') }}" @if (request()->routeIs('dashboard.history')) aria-current="page" @endif>History</a></li>
                     <li><a href="{{ route('dashboard.alerts') }}" @if (request()->routeIs('dashboard.alerts')) aria-current="page" @endif>Alerts <span class="badge" id="alert-count" @if (! $openAlerts) hidden @endif>{{ $openAlerts }}</span></a></li>
                     <li><a href="{{ route('dashboard.equipment') }}" @if (request()->routeIs('dashboard.equipment')) aria-current="page" @endif>Equipment</a></li>
+<li><a href="{{ route('dashboard.tasks.index') }}" @if (request()->routeIs('dashboard.tasks.*')) aria-current="page" @endif>My tasks</a></li>
                     <li><a href="{{ route('dashboard.targets') }}" @if (request()->routeIs('dashboard.targets')) aria-current="page" @endif>Target ranges @cannot('administer')<span class="badge badge-view">View Only</span>@endcannot</a></li>
                 </ul>
             </div>
@@ -61,6 +69,7 @@
                         <li><a href="{{ route('admin.messages') }}" @if (request()->routeIs('admin.messages*')) aria-current="page" @endif>Messages @if ($unreadMessages)<span class="badge">{{ $unreadMessages }}</span>@endif</a></li>
                         <li><a href="{{ route('admin.audit') }}" @if (request()->routeIs('admin.audit')) aria-current="page" @endif>Audit trail</a></li>
                         <li><a href="{{ route('admin.sms') }}" @if (request()->routeIs('admin.sms')) aria-current="page" @endif>SMS log</a></li>
+<li><a href="{{ route('admin.tasks.index') }}" @if (request()->routeIs('admin.tasks.*')) aria-current="page" @endif>Tasks</a></li>
                         <li><a href="{{ route('admin.errors') }}" @if (request()->routeIs('admin.errors')) aria-current="page" @endif>Error log</a></li>
                     </ul>
                 </div>

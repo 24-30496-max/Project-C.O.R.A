@@ -19,7 +19,7 @@
 
     <div class="equip-grid cmd-block">
         <?php $__currentLoopData = $snapshot['equipment']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $e): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-            <div class="equip" data-equip="<?php echo e($e['key']); ?>">
+            <div class="equip" data-equip="<?php echo e($e['key']); ?>" data-actuator="<?php echo e($e['key']); ?>">
                 <h3><?php echo e($e['label']); ?></h3>
                 <p class="state"><span class="lamp <?php if($e['is_on']): ?> on <?php endif; ?>" data-lamp></span><span data-state><?php echo e($e['state']); ?></span></p>
                 <p class="meta">
@@ -30,10 +30,10 @@
                     <?php endif; ?>
                 </p>
                 <p class="meta" data-pending <?php if(! $e['pending']): ?> hidden <?php endif; ?>>Waiting for the controller to confirm.</p>
-                <form method="post" action="<?php echo e(route('dashboard.equipment.toggle', ['equipment' => $e['key']])); ?>">
+                <form method="post" action="<?php echo e(route('dashboard.equipment.toggle', ['equipment' => $e['key']])); ?>" data-actuator-form>
                     <?php echo csrf_field(); ?>
                     <input type="hidden" name="on" value="<?php echo e($e['is_on'] ? 0 : 1); ?>">
-                    <button class="btn btn-primary w-full" type="submit" <?php if(! $canSend): echo 'disabled'; endif; ?>><?php echo e($e['is_on'] ? $e['verb_off'] : $e['verb_on']); ?></button>
+                    <button class="btn btn-primary w-full" type="submit" <?php if(! $canSend): echo 'disabled'; endif; ?> data-actuator-button><?php echo e($e['is_on'] ? $e['verb_off'] : $e['verb_on']); ?></button>
                 </form>
             </div>
         <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>

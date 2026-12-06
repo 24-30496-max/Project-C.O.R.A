@@ -31,10 +31,10 @@
                     @endif
                 </p>
                 <p class="meta" data-pending @if (! $e['pending']) hidden @endif>Waiting for the controller to confirm.</p>
-                <form method="post" action="{{ route('dashboard.equipment.toggle', ['equipment' => $e['key']]) }}">
+                <form method="post" action="{{ route('dashboard.equipment.toggle', ['equipment' => $e['key']]) }}" data-actuator-form>
                     @csrf
                     <input type="hidden" name="on" value="{{ $e['is_on'] ? 0 : 1 }}">
-                    <button class="btn btn-primary w-full" type="submit" @disabled(! $canSend)>{{ $e['is_on'] ? $e['verb_off'] : $e['verb_on'] }}</button>
+                    <button class="btn btn-primary w-full" type="submit" @disabled(! $canSend) data-actuator-button>{{ $e['is_on'] ? $e['verb_off'] : $e['verb_on'] }}</button>
                 </form>
             </div>
         @endforeach

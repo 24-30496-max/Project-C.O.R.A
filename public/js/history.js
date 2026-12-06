@@ -110,6 +110,8 @@
   }
   bind('#metric-tabs', 'data-metric', function (v) { metric = v; });
   bind('#range-tabs', 'data-range', function (v) { range = v; });
+  window.addEventListener('cora:telemetry', function () { load(); });
+  window.addEventListener('cora:equipment-command', function () { load(); });
   document.getElementById('chart-title').textContent = labels[metric].label;
   load();
 })();

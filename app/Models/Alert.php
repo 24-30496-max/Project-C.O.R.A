@@ -10,11 +10,11 @@ class Alert extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['code', 'severity', 'message', 'detail', 'opened_at', 'resolved_at', 'archived_at', 'sms_sent_count'];
+    protected $fillable = ['code', 'severity', 'message', 'detail', 'opened_at', 'resolved_at', 'archived_at', 'sms_sent_count', 'sms_sent_at'];
 
     protected function casts(): array
     {
-        return ['opened_at' => 'datetime', 'resolved_at' => 'datetime', 'archived_at' => 'datetime', 'acknowledged_at' => 'datetime', 'sms_sent_count' => 'integer'];
+        return ['opened_at' => 'datetime', 'resolved_at' => 'datetime', 'archived_at' => 'datetime', 'sms_sent_at' => 'datetime', 'acknowledged_at' => 'datetime', 'sms_sent_count' => 'integer'];
     }
 
     public function scopeOpen(Builder $query): Builder

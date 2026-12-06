@@ -468,6 +468,13 @@
       });
   }
 
+  window.addEventListener('cora:telemetry', function () {
+    poll();
+  });
+  window.addEventListener('cora:equipment-command', function () {
+    poll();
+  });
+
   poll();
   timer = setInterval(poll, 5000);
   document.addEventListener('visibilitychange', function () {

@@ -7,7 +7,7 @@
 ?>
 
 <?php $__env->startSection('content'); ?>
-<div id="history" class="cmd" data-url="<?php echo e(route('dashboard.api.history')); ?>" data-first="<?php echo e($first); ?>" data-range="<?php echo e($defaultRange); ?>" data-temp-unit="<?php echo e($unit); ?>" data-labels="<?php echo e(json_encode($labels)); ?>">
+<div id="history" class="cmd" data-url="<?php echo e(route('dashboard.api.history')); ?>" data-telemetry="history" data-first="<?php echo e($first); ?>" data-range="<?php echo e($defaultRange); ?>" data-temp-unit="<?php echo e($unit); ?>" data-labels="<?php echo e(json_encode($labels)); ?>">
     <div class="page-head">
         <h1>History</h1>
         <p>How each reading changed over time. The green band is the target range.</p>
