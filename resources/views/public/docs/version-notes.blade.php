@@ -14,6 +14,9 @@
             <ul class="mt-2">
                 <li>Optional multi-factor sign-in (TOTP / authenticator app).</li>
                 <li>Automated daily sensor summary exports (CSV / PDF).</li>
+                <li><strong>C.O.R.A. AI Farm Copilot:</strong> Natural-language daily shift briefings and Q&amp;A backed by live sensor history, alert logs, and equipment overrides.</li>
+                <li><strong>Predictive Microclimate &amp; Sensor Drift Alerts:</strong> Early anomaly warnings for gradual humidity/soil moisture shifts and faulty probe detection (advisory-only, keeping ESP32-S3 threshold safety rules deterministic).</li>
+                <li><strong>Smart Operations &amp; Content Assistants:</strong> AI-suggested staff maintenance tasks, automatic Contact Inbox triage/reply drafts, and field-note article drafting in the CMS.</li>
             </ul>
         </article>
         <article class="card">
