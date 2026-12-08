@@ -9,7 +9,7 @@ class SmsLog extends Model
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['user_id', 'alert_code', 'kind', 'number_masked', 'status', 'provider_id', 'error'];
+    protected $fillable = ['user_id', 'alert_code', 'kind', 'number_masked', 'message', 'status', 'provider_id', 'provider_response', 'error'];
 
     protected function casts(): array
     {

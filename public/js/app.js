@@ -140,4 +140,22 @@
       if (e.target && e.target.matches('[data-cal-toggle]')) { syncCalibration(); }
     });
   }
+
+  // Auto-dismissible flash notifications
+  document.querySelectorAll('[data-flash]').forEach(function (flash) {
+    var dismiss = function () {
+      if (flash.dataset.dismissed) { return; }
+      flash.dataset.dismissed = '1';
+      flash.classList.add('is-hiding');
+      setTimeout(function () { flash.remove(); }, 200);
+    };
+    var timer = setTimeout(dismiss, 4500);
+    var closeBtn = flash.querySelector('[data-flash-close]');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        clearTimeout(timer);
+        dismiss();
+      });
+    }
+  });
 })();

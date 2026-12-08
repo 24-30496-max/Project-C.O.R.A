@@ -11,7 +11,7 @@
     @if ($enabled)
         <strong>SMS sending is on.</strong> {{ $recipients }} {{ \Illuminate\Support\Str::plural('person', $recipients) }} will receive alerts (Owner only).
     @else
-        <strong>SMS sending is off.</strong> Set <code>SMS_ALERTS_ENABLED=true</code>, <code>SEMAPHORE_API_KEY</code> and <code>SEMAPHORE_SENDER</code> in the private <code>.env</code> file, then restart the site.
+        <strong>SMS sending is off.</strong> Set <code>SMS_ALERTS_ENABLED=true</code>, <code>TEXTBEE_API_KEY</code> and <code>TEXTBEE_DEVICE_ID</code> in the private <code>.env</code> file, then restart the site.
     @endif
 </div>
 

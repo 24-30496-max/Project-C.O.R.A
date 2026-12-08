@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Alert;
 use App\Models\Device;
 use App\Models\SensorReading;
+use App\Models\SmsLog;
 use App\Models\TargetRange;
 use App\Services\DashboardData;
 use Carbon\Carbon;
@@ -125,6 +126,7 @@ class DashboardController extends Controller
             'open' => Alert::open()->with('acknowledger:id,name')->orderByRaw("CASE severity WHEN 'critical' THEN 0 ELSE 1 END")->orderByDesc('opened_at')->get(),
             'history' => Alert::resolved()->with('acknowledger:id,name')->where('resolved_at', '>=', now()->subDays(30))->orderByDesc('resolved_at')->simplePaginate(15, ['*'], 'resolved_page'),
             'archived' => Alert::archived()->with('acknowledger:id,name')->orderByDesc('archived_at')->simplePaginate(15, ['*'], 'archived_page'),
+            'smsLogs' => SmsLog::with('user:id,name')->latest('created_at')->simplePaginate(15, ['*'], 'sms_page'),
         ]);
     }
 
@@ -206,6 +208,6 @@ class DashboardController extends Controller
             }
         }
 
-        return back()->with('status', 'Target ranges saved.');
+        return back()->with('status', 'New target ranges have been saved and applied.');
     }
 }

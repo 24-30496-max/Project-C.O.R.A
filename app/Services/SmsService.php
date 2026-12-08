@@ -96,21 +96,29 @@ class SmsService
     public function send(string $number, string $message, string $kind = 'alert', ?int $userId = null, ?string $alertCode = null): bool
     {
         $masked = self::mask($number);
+        $body = Str::limit($message, 300, '');
 
-        $log = fn (string $status, ?string $providerId = null, ?string $error = null) => SmsLog::create([
-            'user_id' => $userId, 'alert_code' => $alertCode, 'kind' => $kind, 'number_masked' => $masked,
-            'status' => $status, 'provider_id' => $providerId, 'error' => $error ? Str::limit($error, 190, '') : null,
+        $log = fn (string $status, ?string $providerId = null, ?string $error = null, ?string $providerResponse = null) => SmsLog::create([
+            'user_id' => $userId,
+            'alert_code' => $alertCode,
+            'kind' => $kind,
+            'number_masked' => $masked,
+            'message' => $body,
+            'status' => $status,
+            'provider_id' => $providerId,
+            'provider_response' => $providerResponse ? Str::limit($providerResponse, 1000, '') : null,
+            'error' => $error ? Str::limit($error, 190, '') : null,
             'created_at' => now(),
         ]);
 
         if (! $this->enabled()) {
-            $log('skipped', null, 'SMS is switched off or not configured');
+            $log('skipped', null, 'SMS is switched off or not configured', 'SMS is switched off or not configured');
 
             return false;
         }
 
         if (str_starts_with(strtoupper(ltrim($message)), 'TEST')) {
-            $log('skipped', null, 'Skipped message starting with TEST');
+            $log('skipped', null, 'Skipped message starting with TEST', 'Skipped message starting with TEST');
 
             return false;
         }
@@ -128,22 +136,22 @@ class SmsService
                 'x-api-key' => (string) config('services.textbee.key'),
             ])->asJson()->timeout(8)->post($url, [
                 'recipients' => [$recipient],
-                'message' => Str::limit($message, 300, ''),
+                'message' => $body,
             ]);
 
             if (! $response->successful()) {
-                $log('failed', null, 'Gateway answered HTTP '.$response->status());
+                $log('failed', null, 'Gateway answered HTTP '.$response->status(), $response->body());
 
                 return false;
             }
 
             $batchId = $response->json('data.smsBatchId');
-            $log('sent', filled($batchId) ? (string) $batchId : null);
+            $log('sent', filled($batchId) ? (string) $batchId : null, null, $response->body());
 
             return true;
         } catch (Throwable $e) {
             // The exception text is not stored: it could contain the request URL or key.
-            $log('failed', null, 'Could not reach the SMS gateway ('.class_basename($e).')');
+            $log('failed', null, 'Could not reach the SMS gateway ('.class_basename($e).')', 'Exception: '.class_basename($e));
 
             return false;
         }

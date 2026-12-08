@@ -44,7 +44,7 @@ return [
         ['code' => 'NTT 402', 'title' => 'Internet of Things (IoT)', 'instructor' => 'Rancel Q. Dela Cruz',
             'focus' => 'Physical greenhouse scale model, ESP32-S3-N16R8 controller, 5 sensor modules (6 parameters), 4-channel relay, servo mesh shade, DS3231 RTC and the 45-second offline fail-safe firmware.'],
         ['code' => 'IT 314', 'title' => 'Web Systems and Technologies', 'instructor' => 'Bryan Emmanuel B. Paz',
-            'focus' => 'Full-stack Laravel 13 + MySQL web platform, live dashboard, role-based access (Owner and Farm Staff), Device REST API and Semaphore SMS integration.'],
+            'focus' => 'Full-stack Laravel 13 + MySQL web platform, live dashboard, role-based access (Owner and Farm Staff), Device REST API and TextBee SMS integration.'],
         ['code' => 'IT 312', 'title' => 'Systems Integration and Architecture (SIA)', 'instructor' => 'Alexis Joyce L. Aban',
             'focus' => '4-Tier System Architecture, 8 core software/hardware modules and the 12-path Web-to-IoT integration design (HTTP REST, SQL command queue, internal rule engine, NTP and SMS).'],
         ['code' => 'IT 313', 'title' => 'System Analysis and Design (SAD)', 'instructor' => 'Allainer C. Reyes',
@@ -65,9 +65,9 @@ return [
         ],
         [
             'name' => 'Rowland R. Dimaculangan', 'display' => 'Dimaculangan, Rowland R.',
-            'role' => 'Web Lead (Laravel backend, Device API, database, Semaphore SMS)', 'badge' => 'Web Lead',
+            'role' => 'Web Lead (Laravel backend, Device API, database, TextBee SMS)', 'badge' => 'Web Lead',
             'age' => 21, 'address' => 'Mataasnakahoy / Lipa City, Batangas',
-            'focus' => 'Develops the Laravel web application, Device REST API, MySQL database, role-based access and Semaphore SMS integration.',
+            'focus' => 'Develops the Laravel web application, Device REST API, MySQL database, role-based access and TextBee SMS integration.',
             'portrait' => 'researcher-dimaculangan.jpg',
         ],
         [

@@ -14,6 +14,7 @@
     <a class="btn btn-sm" href="#active" role="tab">Active ({{ $open->count() }})</a>
     <a class="btn btn-sm" href="#resolved" role="tab">Resolved ({{ $history->count() }})</a>
     <a class="btn btn-sm" href="#archived" role="tab">Archived ({{ $archived->count() }})</a>
+    <a class="btn btn-sm" href="#sms-logs" role="tab">SMS Logs ({{ $smsLogs->count() }})</a>
 </div>
 
 <section id="active" aria-labelledby="open-h" class="cmd-block">
@@ -76,6 +77,51 @@
             </tbody>
         </table></div>
         {{ $archived->links() }}
+    @endif
+</section>
+
+<section id="sms-logs" aria-labelledby="sms-logs-h" class="cmd-block">
+    <div class="section-head"><h2 id="sms-logs-h">Outgoing SMS Alert Logs (TextBee)</h2></div>
+    @if ($smsLogs->isEmpty())
+        <p class="empty">No outgoing SMS alert logs yet.</p>
+    @else
+        <div class="table-wrap"><table class="data">
+            <thead>
+                <tr>
+                    <th>Recipient</th>
+                    <th>Alert Trigger</th>
+                    <th>Message Preview</th>
+                    <th>Timestamp</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach ($smsLogs as $log)
+                <tr>
+                    <td>
+                        {{ $log->number_masked }}
+                        @if ($log->user)
+                            <div class="small muted">{{ $log->user->name }}</div>
+                        @endif
+                    </td>
+                    <td>{{ $log->kind === 'test' ? 'Test message' : ($log->alert_code ?? 'Alert') }}</td>
+                    <td>
+                        {{ $log->message ? \Illuminate\Support\Str::limit($log->message, 80) : ($log->error ?? '–') }}
+                        @if ($log->error && $log->message)
+                            <div class="small muted">{{ $log->error }}</div>
+                        @endif
+                    </td>
+                    <td class="nowrap">{{ $log->created_at?->format('M j, Y, g:i a') ?? '–' }}</td>
+                    <td>
+                        <span class="chip @if ($log->status === 'sent') chip-ok @elseif ($log->status === 'failed') chip-bad @elseif ($log->status === 'queued') chip-warn @else chip-mute @endif">
+                            {{ ucfirst($log->status) }}
+                        </span>
+                    </td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table></div>
+        {{ $smsLogs->links() }}
     @endif
 </section>
 </div>

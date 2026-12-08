@@ -179,7 +179,7 @@ class ProfileController extends Controller
             return back()->with('error', 'Save a mobile number first.');
         }
         if (! $sms->enabled()) {
-            return back()->with('error', 'SMS sending is not switched on for this site yet. The owner needs to add the Semaphore settings.');
+            return back()->with('error', 'SMS sending is not switched on for this site yet. The owner needs to add the TextBee SMS settings.');
         }
 
         return $sms->sendTest($user)

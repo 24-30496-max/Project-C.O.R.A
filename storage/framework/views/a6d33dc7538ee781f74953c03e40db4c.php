@@ -28,10 +28,9 @@
 <?php
     $openAlerts = \App\Models\Alert::open()->count();
     $unreadMessages = auth()->user()->isOwner() ? \App\Models\ContactMessage::where('status', 'new')->count() : 0;
-    $pendingUsers = auth()->user()->isOwner()
-        ? \App\Models\User::where('is_approved', false)->count()
-        : 0;
+    $pendingUsers = auth()->user()->isOwner() ? \App\Models\User::where('is_approved', false)->count() : 0;
     $pendingTestimonials = auth()->user()->isOwner() ? \App\Models\Testimonial::where('status', 'pending')->count() : 0;
+    $myTasksCount = !auth()->user()->isOwner() ? \App\Models\Task::where('assigned_to', auth()->id())->where('status', '!=', 'done')->count() : 0;
 ?>
 <div class="app">
     <aside class="sidebar">
@@ -53,7 +52,9 @@
                     <li><a href="<?php echo e(route('dashboard.history')); ?>" <?php if(request()->routeIs('dashboard.history')): ?> aria-current="page" <?php endif; ?>>History</a></li>
                     <li><a href="<?php echo e(route('dashboard.alerts')); ?>" <?php if(request()->routeIs('dashboard.alerts')): ?> aria-current="page" <?php endif; ?>>Alerts <span class="badge" id="alert-count" <?php if(! $openAlerts): ?> hidden <?php endif; ?>><?php echo e($openAlerts); ?></span></a></li>
                     <li><a href="<?php echo e(route('dashboard.equipment')); ?>" <?php if(request()->routeIs('dashboard.equipment')): ?> aria-current="page" <?php endif; ?>>Equipment</a></li>
-<li><a href="<?php echo e(route('dashboard.tasks.index')); ?>" <?php if(request()->routeIs('dashboard.tasks.*')): ?> aria-current="page" <?php endif; ?>>My tasks</a></li>
+                    <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->denies('administer')): ?>
+                        <li><a href="<?php echo e(route('dashboard.tasks.index')); ?>" <?php if(request()->routeIs('dashboard.tasks.*')): ?> aria-current="page" <?php endif; ?>>My tasks <?php if($myTasksCount): ?><span class="badge"><?php echo e($myTasksCount); ?></span><?php endif; ?></a></li>
+                    <?php endif; ?>
                     <li><a href="<?php echo e(route('dashboard.targets')); ?>" <?php if(request()->routeIs('dashboard.targets')): ?> aria-current="page" <?php endif; ?>>Target ranges <?php if (app(\Illuminate\Contracts\Auth\Access\Gate::class)->denies('administer')): ?><span class="badge badge-view">View Only</span><?php endif; ?></a></li>
                 </ul>
             </div>
@@ -63,14 +64,21 @@
                     <ul class="side-nav">
                         <li><a href="<?php echo e(route('admin.analytics')); ?>" <?php if(request()->routeIs('admin.analytics')): ?> aria-current="page" <?php endif; ?>>Analytics</a></li>
                         <li><a href="<?php echo e(route('admin.users')); ?>" <?php if(request()->routeIs('admin.users*')): ?> aria-current="page" <?php endif; ?>>Users <?php if($pendingUsers): ?><span class="badge"><?php echo e($pendingUsers); ?></span><?php endif; ?></a></li>
-                        <li><a href="<?php echo e(route('admin.articles.index')); ?>" <?php if(request()->routeIs('admin.articles.*')): ?> aria-current="page" <?php endif; ?>>Articles</a></li>
-                        <li><a href="<?php echo e(route('admin.faqs')); ?>" <?php if(request()->routeIs('admin.faqs')): ?> aria-current="page" <?php endif; ?>>FAQ</a></li>
-                        <li><a href="<?php echo e(route('admin.testimonials')); ?>" <?php if(request()->routeIs('admin.testimonials')): ?> aria-current="page" <?php endif; ?>>Testimonials <?php if($pendingTestimonials): ?><span class="badge"><?php echo e($pendingTestimonials); ?></span><?php endif; ?></a></li>
-                        <li><a href="<?php echo e(route('admin.messages')); ?>" <?php if(request()->routeIs('admin.messages*')): ?> aria-current="page" <?php endif; ?>>Messages <?php if($unreadMessages): ?><span class="badge"><?php echo e($unreadMessages); ?></span><?php endif; ?></a></li>
-                        <li><a href="<?php echo e(route('admin.audit')); ?>" <?php if(request()->routeIs('admin.audit')): ?> aria-current="page" <?php endif; ?>>Audit trail</a></li>
-                        <li><a href="<?php echo e(route('admin.sms')); ?>" <?php if(request()->routeIs('admin.sms')): ?> aria-current="page" <?php endif; ?>>SMS log</a></li>
-<li><a href="<?php echo e(route('admin.tasks.index')); ?>" <?php if(request()->routeIs('admin.tasks.*')): ?> aria-current="page" <?php endif; ?>>Tasks</a></li>
-                        <li><a href="<?php echo e(route('admin.errors')); ?>" <?php if(request()->routeIs('admin.errors')): ?> aria-current="page" <?php endif; ?>>Error log</a></li>
+                        <li><a href="<?php echo e(route('admin.tasks.index')); ?>" <?php if(request()->routeIs('admin.tasks.*')): ?> aria-current="page" <?php endif; ?>>Tasks <?php if($openTasks = \App\Models\Task::where('status', '!=', 'done')->count()): ?><span class="badge"><?php echo e($openTasks); ?></span><?php endif; ?></a></li>
+                        <li>
+                            <details <?php if(request()->routeIs('admin.articles.*', 'admin.faqs', 'admin.testimonials', 'admin.messages*', 'admin.audit', 'admin.sms', 'admin.errors')): ?> open <?php endif; ?>>
+                                <summary class="side-nav-toggle">More...</summary>
+                                <ul>
+                                    <li><a href="<?php echo e(route('admin.articles.index')); ?>" <?php if(request()->routeIs('admin.articles.*')): ?> aria-current="page" <?php endif; ?>>Articles</a></li>
+                                    <li><a href="<?php echo e(route('admin.faqs')); ?>" <?php if(request()->routeIs('admin.faqs')): ?> aria-current="page" <?php endif; ?>>FAQ</a></li>
+                                    <li><a href="<?php echo e(route('admin.testimonials')); ?>" <?php if(request()->routeIs('admin.testimonials')): ?> aria-current="page" <?php endif; ?>>Testimonials <?php if($pendingTestimonials): ?><span class="badge"><?php echo e($pendingTestimonials); ?></span><?php endif; ?></a></li>
+                                    <li><a href="<?php echo e(route('admin.messages')); ?>" <?php if(request()->routeIs('admin.messages*')): ?> aria-current="page" <?php endif; ?>>Messages <?php if($unreadMessages): ?><span class="badge"><?php echo e($unreadMessages); ?></span><?php endif; ?></a></li>
+                                    <li><a href="<?php echo e(route('admin.audit')); ?>" <?php if(request()->routeIs('admin.audit')): ?> aria-current="page" <?php endif; ?>>Audit trail</a></li>
+                                    <li><a href="<?php echo e(route('admin.sms')); ?>" <?php if(request()->routeIs('admin.sms')): ?> aria-current="page" <?php endif; ?>>SMS log</a></li>
+                                    <li><a href="<?php echo e(route('admin.errors')); ?>" <?php if(request()->routeIs('admin.errors')): ?> aria-current="page" <?php endif; ?>>Error log</a></li>
+                                </ul>
+                            </details>
+                        </li>
                     </ul>
                 </div>
             <?php endif; ?>

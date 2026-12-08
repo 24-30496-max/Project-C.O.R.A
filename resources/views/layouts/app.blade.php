@@ -28,10 +28,9 @@
 @php
     $openAlerts = \App\Models\Alert::open()->count();
     $unreadMessages = auth()->user()->isOwner() ? \App\Models\ContactMessage::where('status', 'new')->count() : 0;
-    $pendingUsers = auth()->user()->isOwner()
-        ? \App\Models\User::where('is_approved', false)->count()
-        : 0;
+    $pendingUsers = auth()->user()->isOwner() ? \App\Models\User::where('is_approved', false)->count() : 0;
     $pendingTestimonials = auth()->user()->isOwner() ? \App\Models\Testimonial::where('status', 'pending')->count() : 0;
+    $myTasksCount = !auth()->user()->isOwner() ? \App\Models\Task::where('assigned_to', auth()->id())->where('status', '!=', 'done')->count() : 0;
 @endphp
 <div class="app">
     <aside class="sidebar">
@@ -53,7 +52,9 @@
                     <li><a href="{{ route('dashboard.history') }}" @if (request()->routeIs('dashboard.history')) aria-current="page" @endif>History</a></li>
                     <li><a href="{{ route('dashboard.alerts') }}" @if (request()->routeIs('dashboard.alerts')) aria-current="page" @endif>Alerts <span class="badge" id="alert-count" @if (! $openAlerts) hidden @endif>{{ $openAlerts }}</span></a></li>
                     <li><a href="{{ route('dashboard.equipment') }}" @if (request()->routeIs('dashboard.equipment')) aria-current="page" @endif>Equipment</a></li>
-<li><a href="{{ route('dashboard.tasks.index') }}" @if (request()->routeIs('dashboard.tasks.*')) aria-current="page" @endif>My tasks</a></li>
+                    @cannot('administer')
+                        <li><a href="{{ route('dashboard.tasks.index') }}" @if (request()->routeIs('dashboard.tasks.*')) aria-current="page" @endif>My tasks @if ($myTasksCount)<span class="badge">{{ $myTasksCount }}</span>@endif</a></li>
+                    @endcannot
                     <li><a href="{{ route('dashboard.targets') }}" @if (request()->routeIs('dashboard.targets')) aria-current="page" @endif>Target ranges @cannot('administer')<span class="badge badge-view">View Only</span>@endcannot</a></li>
                 </ul>
             </div>
@@ -63,14 +64,21 @@
                     <ul class="side-nav">
                         <li><a href="{{ route('admin.analytics') }}" @if (request()->routeIs('admin.analytics')) aria-current="page" @endif>Analytics</a></li>
                         <li><a href="{{ route('admin.users') }}" @if (request()->routeIs('admin.users*')) aria-current="page" @endif>Users @if ($pendingUsers)<span class="badge">{{ $pendingUsers }}</span>@endif</a></li>
-                        <li><a href="{{ route('admin.articles.index') }}" @if (request()->routeIs('admin.articles.*')) aria-current="page" @endif>Articles</a></li>
-                        <li><a href="{{ route('admin.faqs') }}" @if (request()->routeIs('admin.faqs')) aria-current="page" @endif>FAQ</a></li>
-                        <li><a href="{{ route('admin.testimonials') }}" @if (request()->routeIs('admin.testimonials')) aria-current="page" @endif>Testimonials @if ($pendingTestimonials)<span class="badge">{{ $pendingTestimonials }}</span>@endif</a></li>
-                        <li><a href="{{ route('admin.messages') }}" @if (request()->routeIs('admin.messages*')) aria-current="page" @endif>Messages @if ($unreadMessages)<span class="badge">{{ $unreadMessages }}</span>@endif</a></li>
-                        <li><a href="{{ route('admin.audit') }}" @if (request()->routeIs('admin.audit')) aria-current="page" @endif>Audit trail</a></li>
-                        <li><a href="{{ route('admin.sms') }}" @if (request()->routeIs('admin.sms')) aria-current="page" @endif>SMS log</a></li>
-<li><a href="{{ route('admin.tasks.index') }}" @if (request()->routeIs('admin.tasks.*')) aria-current="page" @endif>Tasks</a></li>
-                        <li><a href="{{ route('admin.errors') }}" @if (request()->routeIs('admin.errors')) aria-current="page" @endif>Error log</a></li>
+                        <li><a href="{{ route('admin.tasks.index') }}" @if (request()->routeIs('admin.tasks.*')) aria-current="page" @endif>Tasks @if ($openTasks = \App\Models\Task::where('status', '!=', 'done')->count())<span class="badge">{{ $openTasks }}</span>@endif</a></li>
+                        <li>
+                            <details @if (request()->routeIs('admin.articles.*', 'admin.faqs', 'admin.testimonials', 'admin.messages*', 'admin.audit', 'admin.sms', 'admin.errors')) open @endif>
+                                <summary class="side-nav-toggle">More...</summary>
+                                <ul>
+                                    <li><a href="{{ route('admin.articles.index') }}" @if (request()->routeIs('admin.articles.*')) aria-current="page" @endif>Articles</a></li>
+                                    <li><a href="{{ route('admin.faqs') }}" @if (request()->routeIs('admin.faqs')) aria-current="page" @endif>FAQ</a></li>
+                                    <li><a href="{{ route('admin.testimonials') }}" @if (request()->routeIs('admin.testimonials')) aria-current="page" @endif>Testimonials @if ($pendingTestimonials)<span class="badge">{{ $pendingTestimonials }}</span>@endif</a></li>
+                                    <li><a href="{{ route('admin.messages') }}" @if (request()->routeIs('admin.messages*')) aria-current="page" @endif>Messages @if ($unreadMessages)<span class="badge">{{ $unreadMessages }}</span>@endif</a></li>
+                                    <li><a href="{{ route('admin.audit') }}" @if (request()->routeIs('admin.audit')) aria-current="page" @endif>Audit trail</a></li>
+                                    <li><a href="{{ route('admin.sms') }}" @if (request()->routeIs('admin.sms')) aria-current="page" @endif>SMS log</a></li>
+                                    <li><a href="{{ route('admin.errors') }}" @if (request()->routeIs('admin.errors')) aria-current="page" @endif>Error log</a></li>
+                                </ul>
+                            </details>
+                        </li>
                     </ul>
                 </div>
             @endcan

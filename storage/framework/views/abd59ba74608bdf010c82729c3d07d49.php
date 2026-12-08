@@ -13,6 +13,7 @@
     <a class="btn btn-sm" href="#active" role="tab">Active (<?php echo e($open->count()); ?>)</a>
     <a class="btn btn-sm" href="#resolved" role="tab">Resolved (<?php echo e($history->count()); ?>)</a>
     <a class="btn btn-sm" href="#archived" role="tab">Archived (<?php echo e($archived->count()); ?>)</a>
+    <a class="btn btn-sm" href="#sms-logs" role="tab">SMS Logs (<?php echo e($smsLogs->count()); ?>)</a>
 </div>
 
 <section id="active" aria-labelledby="open-h" class="cmd-block">
@@ -77,6 +78,55 @@
             </tbody>
         </table></div>
         <?php echo e($archived->links()); ?>
+
+    <?php endif; ?>
+</section>
+
+<section id="sms-logs" aria-labelledby="sms-logs-h" class="cmd-block">
+    <div class="section-head"><h2 id="sms-logs-h">Outgoing SMS Alert Logs (TextBee)</h2></div>
+    <?php if($smsLogs->isEmpty()): ?>
+        <p class="empty">No outgoing SMS alert logs yet.</p>
+    <?php else: ?>
+        <div class="table-wrap"><table class="data">
+            <thead>
+                <tr>
+                    <th>Recipient</th>
+                    <th>Alert Trigger</th>
+                    <th>Message Preview</th>
+                    <th>Timestamp</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php $__currentLoopData = $smsLogs; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $log): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                <tr>
+                    <td>
+                        <?php echo e($log->number_masked); ?>
+
+                        <?php if($log->user): ?>
+                            <div class="small muted"><?php echo e($log->user->name); ?></div>
+                        <?php endif; ?>
+                    </td>
+                    <td><?php echo e($log->kind === 'test' ? 'Test message' : ($log->alert_code ?? 'Alert')); ?></td>
+                    <td>
+                        <?php echo e($log->message ? \Illuminate\Support\Str::limit($log->message, 80) : ($log->error ?? '–')); ?>
+
+                        <?php if($log->error && $log->message): ?>
+                            <div class="small muted"><?php echo e($log->error); ?></div>
+                        <?php endif; ?>
+                    </td>
+                    <td class="nowrap"><?php echo e($log->created_at?->format('M j, Y, g:i a') ?? '–'); ?></td>
+                    <td>
+                        <span class="chip <?php if($log->status === 'sent'): ?> chip-ok <?php elseif($log->status === 'failed'): ?> chip-bad <?php elseif($log->status === 'queued'): ?> chip-warn <?php else: ?> chip-mute <?php endif; ?>">
+                            <?php echo e(ucfirst($log->status)); ?>
+
+                        </span>
+                    </td>
+                </tr>
+            <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+            </tbody>
+        </table></div>
+        <?php echo e($smsLogs->links()); ?>
 
     <?php endif; ?>
 </section>

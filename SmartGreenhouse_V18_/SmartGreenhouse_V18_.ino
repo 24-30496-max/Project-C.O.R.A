@@ -1,20 +1,15 @@
 // ============================================================================
-// Project C.O.R.A. — Final Integrated Controller (ESP32-S3) — v18 Dual-Mode
+// Project C.O.R.A. — Final Integrated Controller (ESP32-S3) — v18.1 Dual-Mode
+// - Password-Protected WiFiManager Portal ("Project-CORA-Setup") + NVS Storage
+// - Built-In ESP32-S3 RGB Status LED (GPIO 48 / RGB_BUILTIN):
+//     * Blinking Purple -> WiFi Setup Portal Open
+//     * Solid Red       -> E-Stop Latched (ERR 000)
+//     * Solid Amber     -> Sensor/Threshold Warning (ERR 001-007) or Offline
+//     * Solid Cyan      -> ONLINE Mode (Laravel Cloud Active)
+//     * Solid Green     -> LOCAL Mode (LAN Active)
 // - Dual-Mode Server Target (LOCAL LAN vs. ONLINE Laravel Cloud HTTPS/WSS)
-//   -> Keeps Laravel Cloud hibernated ($0) in LOCAL mode; switches to TLS
-//      HTTPS + WSS (port 443) when toggled to ONLINE mode.
 // - Dedicated FreeRTOS Button Task (5ms scan + 25ms stable-state filter on Core 0)
-// - Portable WiFiManager Captive Portal ("Project-CORA-Setup") + NVS Storage
-//   -> Hold onboard BOOT button (GPIO 0) 3s or send 'W' in Serial to reconfigure
-//   -> Send 'C' in Serial to hot-swap between LOCAL and ONLINE (Cloud) modes
-// - 4-Page 20x4 I2C LCD UI ([1/4] Home/ERR/Mode, [2/4] Climate/Light,
-//   [3/4] Soil/H2O/Air, [4/4] Actuators/Safety)
-// - Priority Error & Warning Codes: ERR 000 through ERR 007 on Page 1 Row 2
-// - GPIO 42 Multi-Function Button:
-//     * Short press (< 800 ms on release) -> Turn LCD Page (1 -> 2 -> 3 -> 4 -> 1)
-//     * Long press (>= 1200 ms)           -> Toggle MANUAL / AUTO Mode
-//     * Hold 2000 ms (E-Stop released)    -> Clear Latched E-Stop
-// - All 10 Subsystems Bench-Verified & Calibrated (#1 - #10)
+// - 4-Page 20x4 I2C LCD UI + Priority Error Codes ERR 000 - ERR 007
 // ============================================================================
 
 #include <Arduino.h>
@@ -31,6 +26,9 @@
 #include <RTClib.h>
 #include <ESP32Servo.h>
 #include "driver/gpio.h"
+
+// Forward-declare struct so Arduino IDE's auto-generated function prototypes compile cleanly
+struct DebouncedBtn;
 
 // ============================================================================
 // 1A. PIN DEFINITIONS (Verified #1 - #10)
@@ -65,10 +63,20 @@ constexpr uint8_t BTN_WIFI_RESET    = 0;                // Onboard BOOT Button (
 
 constexpr uint8_t ESTOP_TRIGGER_LEVEL = LOW;
 
+// Onboard ESP32-S3 Addressable RGB LED (GPIO 48 / RGB_BUILTIN)
+#ifndef RGB_BUILTIN
+  #define RGB_BUILTIN 48
+#endif
+constexpr uint8_t RGB_LEVEL         = 35;  // Safe, glare-free brightness (0-255)
+
 // ============================================================================
 // 1B. DUAL-MODE WI-FI, LARAVEL REVERB & HTTP API CONFIGURATION (PERSISTENT NVS)
 // ============================================================================
 Preferences prefs;
+
+// WiFiManager Captive Portal Credentials (Password MUST be 8-63 chars for WPA2)
+const char* AP_PORTAL_SSID          = "Project-CORA-Setup";
+const char* AP_PORTAL_PASS          = "cora2026setup";
 
 // Default values (overwritten by NVS / WiFiManager Portal)
 bool useCloudMode                   = false; // false = LOCAL (default, $0 cloud), true = ONLINE (Laravel Cloud)
@@ -96,6 +104,13 @@ constexpr unsigned long COMMAND_POLL_MS       = 750UL;
 WebSocketsClient webSocket;
 WiFiClient plainClient;
 WiFiClientSecure secureClient;
+
+// ============================================================================
+// 1C. ONBOARD RGB LED HELPER
+// ============================================================================
+void setRgbColor(uint8_t r, uint8_t g, uint8_t b) {
+  neopixelWrite(RGB_BUILTIN, r, g, b);
+}
 
 void rebuildEndpointsAndSocket() {
   String base;
@@ -133,11 +148,10 @@ void rebuildEndpointsAndSocket() {
   webSocket.setReconnectInterval(3000);
 }
 
-// Helper to initialize HTTPClient for either Local HTTP or Cloud HTTPS
 bool beginDualHttp(HTTPClient& http, const String& url, uint16_t timeoutMs) {
   http.setTimeout(timeoutMs);
   if (useCloudMode) {
-    secureClient.setInsecure(); // Accept Laravel Cloud TLS certificate without hardcoded root CA expiry
+    secureClient.setInsecure();
     return http.begin(secureClient, url);
   } else {
     return http.begin(plainClient, url);
@@ -239,6 +253,7 @@ volatile bool btn42ModeEvent    = false;
 volatile bool estopResetEvent   = false;
 
 void updateLcd();
+void updateStatusRgb();
 void getPage1StatusLine(char* outBuf, size_t bufLen);
 void sendTelemetryOverWs(const char* eventName);
 void postTelemetryToLaravel();
@@ -463,6 +478,7 @@ void forceAllSafeOff(const char* reason) {
   if (meshState == MeshState::OPENING) meshState = MeshState::OPEN;
   if (meshState == MeshState::CLOSING) meshState = MeshState::CLOSED;
   stateDirty = true;
+  updateStatusRgb();
   Serial.printf("[SAFE STATE] ALL ACTUATORS OFF -> %s\n", reason);
 }
 
@@ -541,6 +557,7 @@ void executePolledCommand(int commandId, const char* key, const char* action) {
         manualMode   = true;
         stateDirty   = true;
         updateLcd();
+        updateStatusRgb();
         Serial.println("[POLL] Emergency release confirmed -> MANUAL mode.");
       }
       sendV1CommandAck(commandId, "system", false, "emergency");
@@ -706,6 +723,7 @@ void handleRemoteEquipmentCommand(const char* actuator, bool state) {
       manualMode   = true;
       stateDirty   = true;
       updateLcd();
+      updateStatusRgb();
       Serial.println("[WS-CMD] Remote E-Stop unlocked -> MANUAL mode.");
     }
     return;
@@ -824,8 +842,15 @@ void toggleNetworkMode() {
   wsSubscribed = false;
   rebuildEndpointsAndSocket();
   updateLcd();
+  updateStatusRgb();
   Serial.printf("[NET ] Switched active target to %s\n",
                 useCloudMode ? "ONLINE (Laravel Cloud)" : "LOCAL (LAN)");
+}
+
+void onPortalEntered(WiFiManager* myWiFiManager) {
+  setRgbColor(RGB_LEVEL, 0, RGB_LEVEL); // Solid Purple while portal starts
+  Serial.printf("[WIFI] Portal active! Connect to SSID '%s' (Pass: '%s') -> http://192.168.4.1\n",
+                AP_PORTAL_SSID, AP_PORTAL_PASS);
 }
 
 void initWifiAndReverb() {
@@ -849,6 +874,7 @@ void initWifiAndReverb() {
 
   WiFiManager wm;
   wm.setConfigPortalTimeout(180);
+  wm.setAPCallback(onPortalEntered);
 
   WiFiManagerParameter p_mode("net_mode", "Mode (local or online)", modeBuf, 10);
   WiFiManagerParameter p_local_ip("local_ip", "Local Laptop IP", localServerHost, 47);
@@ -866,12 +892,13 @@ void initWifiAndReverb() {
 
   if (lcdReady) {
     lcdPrintRow(0, "WiFi Setup Portal   ");
-    lcdPrintRow(1, "AP: Project-CORA    ");
-    lcdPrintRow(2, "Set WiFi, Local IP, ");
-    lcdPrintRow(3, "& Laravel Cloud Host");
+    lcdPrintRow(1, "AP:Project-CORA-Setu");
+    lcdPrintRow(2, "Pass: cora2026setup ");
+    lcdPrintRow(3, "Open 192.168.4.1    ");
   }
 
-  if (!wm.autoConnect("Project-CORA-Setup")) {
+  // Password-protected AP broadcast (WPA2)
+  if (!wm.autoConnect(AP_PORTAL_SSID, AP_PORTAL_PASS)) {
     Serial.println("[WIFI] Portal timeout on boot (hardware runs offline).");
   } else {
     useCloudMode = (strcasecmp(p_mode.getValue(), "online") == 0 ||
@@ -897,6 +924,7 @@ void initWifiAndReverb() {
   WiFi.setSleep(false);
   webSocket.onEvent(onWebSocketEvent);
   rebuildEndpointsAndSocket();
+  updateStatusRgb();
 }
 
 // ============================================================================
@@ -975,6 +1003,7 @@ void runBootSelfCheck() {
 
   if (allFine) {
     Serial.println("[BOOT CHECK] ALL 10 SUBSYSTEMS OK -> Blinking R3:Grow Lights twice.");
+    setRgbColor(0, RGB_LEVEL, 0); // Green flash on boot OK
     if (lcdReady) {
       lcdPrintRow(0, "Project Cora        ");
       lcdPrintRow(1, "BOOT CHECK: ALL OK! ");
@@ -991,6 +1020,7 @@ void runBootSelfCheck() {
     delay(600);
   } else {
     Serial.println("[BOOT CHECK] ISSUE(S) DETECTED:");
+    setRgbColor(RGB_LEVEL, RGB_LEVEL / 2, 0); // Amber warning on boot issue
     if (!dhtOk)   Serial.println("  - DHT22 (GPIO 4): NaN / No response");
     if (!bhOk)    Serial.println("  - BH1750 (0x23): Not found on I2C");
     if (!rtcOk)   Serial.println("  - DS3231 RTC (0x68): Missing or battery lost power");
@@ -1133,6 +1163,7 @@ void checkEmergencyStop() {
       manualMode   = true;
       stateDirty   = true;
       updateLcd();
+      updateStatusRgb();
       Serial.println("[ESTOP] Latch cleared via GPIO42 2.0s hold. System active in MANUAL mode.");
     }
   }
@@ -1145,6 +1176,7 @@ void checkWifiResetButton() {
       bootHoldStartMs = millis();
     } else if (millis() - bootHoldStartMs >= WIFI_RESET_HOLD_MS) {
       Serial.println("[WIFI] BOOT button (GPIO 0) held 3s -> Resetting Wi-Fi portal...");
+      setRgbColor(RGB_LEVEL, 0, RGB_LEVEL);
       WiFiManager wm;
       wm.resetSettings();
       delay(300);
@@ -1205,8 +1237,10 @@ void processButtonEvents() {
 
 void printSerialMenu() {
   Serial.println("\n========================================================");
-  Serial.println("  Project C.O.R.A. — Dual-Mode Controller (v18)");
-  Serial.printf ("  Active Target: %s\n", useCloudMode ? "ONLINE (Laravel Cloud)" : "LOCAL (LAN)");
+  Serial.println("  Project C.O.R.A. — Dual-Mode Controller (v18.1)");
+  Serial.printf ("  Active Target: %s | AP Pass: %s\n",
+                 useCloudMode ? "ONLINE (Laravel Cloud)" : "LOCAL (LAN)",
+                 AP_PORTAL_PASS);
   Serial.println("========================================================");
   Serial.println("  [C] Toggle LOCAL (LAN) <-> ONLINE (Laravel Cloud) Mode");
   Serial.println("  [M] Toggle MANUAL / AUTO mode");
@@ -1326,6 +1360,7 @@ void pollSerialCommands() {
         manualMode   = true;
         stateDirty   = true;
         updateLcd();
+        updateStatusRgb();
         Serial.println("[ESTOP] Latch cleared. System active in MANUAL mode.");
       } else {
         Serial.println("[ESTOP] Release GPIO40 E-Stop button first!");
@@ -1334,6 +1369,7 @@ void pollSerialCommands() {
     case 'w':
     case 'W': {
       Serial.println("[WIFI] Clearing saved Wi-Fi & restarting into Project-CORA-Setup...");
+      setRgbColor(RGB_LEVEL, 0, RGB_LEVEL);
       WiFiManager wm;
       wm.resetSettings();
       delay(300);
@@ -1343,6 +1379,30 @@ void pollSerialCommands() {
     default:
       printSerialMenu();
       break;
+  }
+}
+
+bool hasSensorWarning() {
+  unsigned long nowMs = millis();
+  if (!isnan(sensors.tempC) && sensors.tempC >= TEMP_FAN_ON_C) return true;
+  if (!isnan(sensors.humidityPct) && sensors.humidityPct >= HUMID_EXHAUST_ON_PCT) return true;
+  if (!isnan(sensors.humidityPct) && sensors.humidityPct < HUMID_LOW_ON_PCT) return true;
+  if (!isnan(sensors.soilPct) && sensors.soilPct < SOIL_DRY_TRIGGER_PCT) return true;
+  if ((nowMs >= MQ135_WARMUP_LOCKOUT_MS && sensors.mq135Volts >= MQ135_FAN_ON_V) || mq135FanOverride) return true;
+  if (!isnan(sensors.waterDistCm) && sensors.waterDistCm > TANK_LOW_WARN_CM) return true;
+  if (isnan(sensors.tempC) || isnan(sensors.humidityPct) || !sensors.bh1750Valid || !sensors.rtcValid) return true;
+  return false;
+}
+
+void updateStatusRgb() {
+  if (estopLatched) {
+    setRgbColor(RGB_LEVEL, 0, 0);                 // Solid Red: E-Stop Latched
+  } else if (hasSensorWarning() || WiFi.status() != WL_CONNECTED) {
+    setRgbColor(RGB_LEVEL, RGB_LEVEL / 2, 0);     // Solid Amber: Warning or Offline
+  } else if (useCloudMode) {
+    setRgbColor(0, RGB_LEVEL, RGB_LEVEL);         // Solid Cyan: ONLINE (Laravel Cloud)
+  } else {
+    setRgbColor(0, RGB_LEVEL, 0);                 // Solid Green: LOCAL (LAN)
   }
 }
 
@@ -1465,10 +1525,11 @@ void updateLcd() {
 // ============================================================================
 void setup() {
   initRelaysSafeState();
+  setRgbColor(0, 0, RGB_LEVEL); // Blue while booting
 
   Serial.begin(115200);
   delay(500);
-  Serial.println("\n=== Project C.O.R.A. Dual-Mode Controller v18 Booting ===");
+  Serial.println("\n=== Project C.O.R.A. Dual-Mode Controller v18.1 Booting ===");
 
   gpio_reset_pin(GPIO_NUM_39);
   gpio_reset_pin(GPIO_NUM_40);
@@ -1567,6 +1628,7 @@ void loop() {
     updateSensors();
     runAutomation();
     updateLcd();
+    updateStatusRgb();
 
     char time12[10] = "--:--";
     if (sensors.rtcValid) formatTime12Hour(sensors.now, time12, sizeof(time12));
