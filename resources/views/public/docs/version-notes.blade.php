@@ -10,9 +10,20 @@
     </div>
     <div class="stack maxw-m">
         <article class="card">
-            <h2>Planned: version 0.2</h2>
+            <h2>Planned: version 0.3</h2>
             <ul class="mt-2">
-                <li>Optional multi-factor sign-in.</li>
+                <li>Optional multi-factor sign-in (TOTP / authenticator app).</li>
+                <li>Automated daily sensor summary exports (CSV / PDF).</li>
+            </ul>
+        </article>
+        <article class="card">
+            <h2>Version 0.2 <span class="muted small">December 2026</span> <span class="chip chip-ok">Current release</span></h2>
+            <p class="mt-1">UI &amp; Workflow Release.</p>
+            <ul class="mt-2">
+                <li>Redesigned Owner &amp; Staff workspace with unified 2-column grids, single-card sensor target ranges, and live health pills.</li>
+                <li>Added one-click task quick-fill templates and Active/Completed status filtering for farm staff workflows.</li>
+                <li>Upgraded Articles CMS to a split-screen editor with instant popup previews, unified FAQ &amp; Testimonials moderation, and quick-reply Contact Inbox tools.</li>
+                <li>Added 2-step email verification for profile password updates and opened public article discussions to community readers.</li>
             </ul>
         </article>
         <article class="card">

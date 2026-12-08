@@ -31,7 +31,7 @@
         <nav class="site-nav" id="site-nav" aria-label="Main">
             <a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif>Home</a>
             <a href="{{ route('articles.index') }}" @if (request()->routeIs('articles.*')) aria-current="page" @endif>Articles</a>
-            <a href="{{ route('how') }}" @if (request()->routeIs('how', 'about', 'features', 'versions', 'screenshots')) aria-current="page" @endif>How it works</a>
+            <a href="{{ route('how') }}" @if (request()->routeIs('how', 'about', 'features', 'versions')) aria-current="page" @endif>How it works</a>
             <a href="{{ route('faq') }}" @if (request()->routeIs('faq')) aria-current="page" @endif>FAQ</a>
             <a href="{{ route('testimonials') }}" @if (request()->routeIs('testimonials')) aria-current="page" @endif>Testimonials</a>
             <a href="{{ route('contact') }}" @if (request()->routeIs('contact')) aria-current="page" @endif>Contact</a>
@@ -83,7 +83,6 @@
                     <li><a href="{{ route('how') }}">How it works</a></li>
                     <li><a href="{{ route('features') }}">Features</a></li>
                     <li><a href="{{ route('versions') }}">Version notes</a></li>
-                    <li><a href="{{ route('screenshots') }}">Screenshots</a></li>
                 </ul>
             </div>
             <div>

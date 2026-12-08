@@ -29,7 +29,6 @@ Route::get('/about', [DocsController::class, 'about'])->name('about');
 Route::get('/how-it-works', [DocsController::class, 'howItWorks'])->name('how');
 Route::get('/features', [DocsController::class, 'features'])->name('features');
 Route::get('/version-notes', [DocsController::class, 'versionNotes'])->name('versions');
-Route::get('/screenshots', [DocsController::class, 'screenshots'])->name('screenshots');
 
 Route::get('/articles', [ArticleController::class, 'index'])->name('articles.index');
 Route::get('/articles/{article}', [ArticleController::class, 'show'])->name('articles.show');
