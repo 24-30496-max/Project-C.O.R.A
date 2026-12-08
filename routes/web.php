@@ -78,11 +78,15 @@ Route::middleware('auth')->group(function () {
     Route::post('/profile/sms/test', [ProfileController::class, 'testSms'])->middleware(['verified', 'throttle:3,10'])->name('profile.sms.test');
 });
 
-// Article comments & likes are restricted to verified, approved Farm Staff and Owner accounts.
+// Article likes are restricted to verified, approved Farm Staff and Owner accounts.
 Route::middleware(['auth', 'verified', 'can:use-dashboard', 'throttle:interact'])->group(function () {
     Route::post('/articles/{article}/like', [ArticleController::class, 'like'])->name('articles.like');
-    Route::post('/articles/{article}/comments', [ArticleController::class, 'comment'])->name('articles.comment');
 });
+
+// Public article comments are open to guests and all signed-in users (rate-limited).
+Route::post('/articles/{article}/comments', [ArticleController::class, 'comment'])
+    ->middleware('throttle:5,1')
+    ->name('articles.comment');
 
 /*
 |--------------------------------------------------------------------------

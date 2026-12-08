@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Faq;
+use App\Models\Testimonial;
 use App\Services\ContentCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,10 @@ class FaqController extends Controller
 {
     public function index(): View
     {
-        return view('admin.faqs', ['faqs' => Faq::orderBy('sort_order')->get()]);
+        return view('admin.faq-testimonials', [
+            'faqs' => Faq::orderBy('sort_order')->get(),
+            'testimonials' => Testimonial::orderByRaw("CASE status WHEN 'pending' THEN 0 ELSE 1 END")->latest()->get(),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse

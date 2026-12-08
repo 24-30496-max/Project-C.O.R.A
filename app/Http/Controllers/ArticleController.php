@@ -26,7 +26,8 @@ class ArticleController extends Controller
                 $w->where('title', 'like', $like)->orWhere('summary', 'like', $like);
             }))
             ->orderByDesc('published_at')
-            ->select(['id', 'title', 'slug', 'category', 'summary', 'reading_minutes', 'published_at', 'image', 'image_alt', 'cover_image_path', 'cover_image_alt'])
+            ->withCount(['comments' => fn ($q) => $q->where('is_visible', true)])
+            ->select(['id', 'title', 'slug', 'category', 'summary', 'reading_minutes', 'likes_count', 'published_at', 'image', 'image_alt', 'cover_image_path', 'cover_image_alt'])
             ->simplePaginate(9)
             ->withQueryString();
 
@@ -39,14 +40,17 @@ class ArticleController extends Controller
     {
         abort_unless($article->is_published && $article->published_at?->lte(now()), 404);
 
-        $comments = $article->comments()->where('is_visible', true)->with('user:id,name')->latest()->limit(50)->get();
+        $comments = $article->comments()->where('is_visible', true)->with('user:id,name,role')->latest()->limit(50)->get();
 
         $liked = auth()->check() && $article->likedBy()->where('users.id', auth()->id())->exists();
 
+        $relatedCols = ['id', 'title', 'slug', 'category', 'summary', 'reading_minutes', 'published_at', 'image', 'image_alt', 'cover_image_path', 'cover_image_alt'];
         $related = Article::published()
             ->where('id', '!=', $article->id)
-            ->where('category', $article->category)
-            ->limit(2)->get(['id', 'title', 'slug', 'category', 'summary', 'reading_minutes', 'published_at', 'image', 'image_alt', 'cover_image_path', 'cover_image_alt']);
+            ->orderByRaw('CASE WHEN category = ? THEN 0 ELSE 1 END', [$article->category])
+            ->orderByDesc('published_at')
+            ->limit(3)
+            ->get($relatedCols);
 
         $views = PageView::where('article_id', $article->id)->count();
 
@@ -63,13 +67,24 @@ class ArticleController extends Controller
 
     public function comment(Request $request, Article $article): RedirectResponse
     {
-        $data = $request->validate([
+        $rules = [
             'body' => ['required', 'string', 'min:3', 'max:1000'],
-        ], ['body.required' => 'Write a comment before posting.']);
+        ];
+        if ($request->user() === null) {
+            $rules['author_name'] = ['required', 'string', 'max:80'];
+        }
+
+        $data = $request->validate($rules, [
+            'body.required' => 'Write a comment before posting.',
+            'author_name.required' => 'Enter your name before posting.',
+        ]);
+
+        $user = $request->user();
 
         ArticleComment::create([
             'article_id' => $article->id,
-            'user_id' => $request->user()->id,
+            'user_id' => $user?->id,
+            'author_name' => $user ? $user->name : trim($data['author_name']),
             'body' => $data['body'],
         ]);
 

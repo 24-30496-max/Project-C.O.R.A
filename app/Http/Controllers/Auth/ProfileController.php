@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\User;
 use App\Services\SmsService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -51,7 +52,7 @@ class ProfileController extends Controller
             : 'Profile saved.');
     }
 
-    public function updatePassword(Request $request, SmsService $sms): RedirectResponse
+    public function updatePassword(Request $request, SmsService $sms): RedirectResponse|JsonResponse
     {
         $user = $request->user();
         $hasOtp = filled($request->input('password_otp'));
@@ -70,20 +71,31 @@ class ProfileController extends Controller
         }
         $data = $request->validate($rules);
 
+        $fail = function (string $message) use ($request): RedirectResponse|JsonResponse {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => $message,
+                    'errors' => ['password_otp' => [$message]],
+                ], 422);
+            }
+
+            return back()->withErrors(['password_otp' => $message])->withInput();
+        };
+
         $key = 'password-otp:'.$user->id;
         if (RateLimiter::tooManyAttempts($key, 5)) {
-            return back()->withErrors(['password_otp' => 'Too many verification attempts. Try again in '.RateLimiter::availableIn($key).' seconds.'])->withInput();
+            return $fail('Too many verification attempts. Try again in '.RateLimiter::availableIn($key).' seconds.');
         }
 
         if (! filled($data['password_otp'] ?? null)) {
             if (RateLimiter::tooManyAttempts($key.':send', 3)) {
-                return back()->withErrors(['password_otp' => 'Too many verification messages requested. Try again in '.RateLimiter::availableIn($key.':send').' seconds.'])->withInput();
+                return $fail('Too many verification messages requested. Try again in '.RateLimiter::availableIn($key.':send').' seconds.');
             }
 
             $otp = (string) random_int(100000, 999999);
             $channel = $this->sendPasswordOtp($user, $otp, $sms);
             if (! $channel) {
-                return back()->withErrors(['password_otp' => 'We could not send a verification code. Verify your email or add a registered SMS number first.'])->withInput();
+                return $fail('We could not send a verification code. Verify your email or add a registered SMS number first.');
             }
 
             RateLimiter::hit($key.':send', 600);
@@ -93,13 +105,22 @@ class ProfileController extends Controller
                 'password_change_otp_sent_at' => now(),
             ])->save();
 
-            return back()->with('password_otp_required', true)->with('status', 'A 6-digit verification code was sent via '.$channel.'. Enter it below to finish changing your password.');
+            $sentMsg = 'A 6-digit verification code was sent via '.$channel.'. Enter it below to finish changing your password.';
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'otp_required' => true,
+                    'channel' => $channel,
+                    'message' => $sentMsg,
+                ]);
+            }
+
+            return back()->with('password_otp_required', true)->with('status', $sentMsg);
         }
 
         RateLimiter::hit($key, 600);
         if (! $user->password_change_otp_expires_at || $user->password_change_otp_expires_at->isPast()
             || ! Hash::check($data['password_otp'], (string) $user->password_change_otp_hash)) {
-            return back()->withErrors(['password_otp' => 'That verification code is invalid or expired. Request a new code and try again.'])->withInput();
+            return $fail('That verification code is invalid or expired. Request a new code and try again.');
         }
 
         $user->forceFill([
@@ -110,6 +131,13 @@ class ProfileController extends Controller
         ])->save();
         RateLimiter::clear($key);
         ActivityLog::record('profile.password', 'Password changed');
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'updated' => true,
+                'message' => 'Password changed.',
+            ]);
+        }
 
         return back()->with('status', 'Password changed.');
     }

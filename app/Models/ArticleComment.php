@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ArticleComment extends Model
 {
-    protected $fillable = ['article_id', 'user_id', 'body'];
+    protected $fillable = ['article_id', 'user_id', 'author_name', 'body'];
 
     protected function casts(): array
     {

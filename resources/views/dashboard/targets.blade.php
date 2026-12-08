@@ -1,12 +1,13 @@
 @extends('layouts.app')
-@section('title', 'Target ranges')
+@section('title', 'Target Ranges & Calibration')
 
 @section('content')
 <div class="cmd">
 <div class="page-head">
     <div>
-        <h1>Target ranges</h1>
-        <p>Configure the sensor limits that trigger alerts and highlight green zones on your charts. Leave fields blank for no limit, use 0 seconds for continuous actuator runs, and mark each sensor Calibrated once field-tested.</p>
+        <p class="profile-eyebrow">Greenhouse 01 / Sensor Configuration</p>
+        <h1>Target Ranges &amp; Calibration</h1>
+        <p>Set sensor thresholds, actuator run times, and limits on SMS alerts.</p>
     </div>
 </div>
 
@@ -14,100 +15,169 @@
 @php
     $totalCount = $ranges->count();
     $calibratedCount = $ranges->filter(fn ($r) => (bool) old("ranges.{$r->metric}.calibrated", $r->is_calibrated))->count();
+    $sensorTitles = [
+        'temperature_c' => 'Temperature',
+        'humidity_pct' => 'Humidity',
+        'soil_raw' => 'Soil Moisture',
+        'light_lux' => 'Ambient Light',
+        'water_distance_cm' => 'Water Reservoir Level',
+        'gas_raw' => 'Air Quality / Gas',
+    ];
+    $equipmentLabels = [
+        'temperature_c' => 'Controls Exhaust Fan',
+        'humidity_pct' => 'Controls Misting System',
+        'soil_raw' => 'Controls Irrigation Pump',
+        'light_lux' => 'Alert only',
+        'water_distance_cm' => 'Alert only',
+        'gas_raw' => 'Alert only',
+    ];
     $invertedHints = [
         'soil_raw' => 'Higher = Drier',
         'water_distance_cm' => 'Larger = Lower Tank',
     ];
     $reading = $latestReading ?? null;
+    $readingAt = $reading?->recorded_at;
+    $isLive = $readingAt ? $readingAt->greaterThanOrEqualTo(now()->subSeconds(30)) : false;
+    $faultCount = 0;
+    if ($reading) {
+        foreach (\App\Models\SensorReading::METRICS as $metric) {
+            $isDhtFault = ! $reading->dht_ok && in_array($metric, ['temperature_c', 'humidity_pct'], true);
+            $val = $reading->{$metric};
+            $valid = ! $isDhtFault && $val !== null && is_numeric($val) && is_finite((float) $val);
+            if (! $valid) {
+                $faultCount++;
+            }
+        }
+    }
 @endphp
 <form class="targets-form" method="post" action="{{ route('dashboard.targets.update') }}" data-targets-form novalidate>
     @csrf @method('PUT')
 
-    <div class="targets-summary">
-        <span class="chip {{ $calibratedCount === $totalCount ? 'chip-ok' : 'chip-warn' }}" data-cal-summary>
-            <span data-cal-count>{{ $calibratedCount }} of {{ $totalCount }} calibrated</span>
-        </span>
-        @if ($reading?->recorded_at)
-            <span class="targets-reading-time muted">Live reference from {{ $reading->recorded_at->diffForHumans() }}</span>
-        @endif
+    <div class="targets-summary-card">
+        <div class="targets-summary-left">
+            <span class="targets-summary-label">Calibration progress</span>
+            <span class="chip {{ $calibratedCount === $totalCount ? 'chip-ok' : 'chip-warn' }}" data-cal-summary>
+                <span data-cal-count>{{ $calibratedCount }} of {{ $totalCount }} sensors calibrated</span>
+            </span>
+        </div>
+        <div class="targets-summary-right">
+            @if (! $reading || ! $readingAt)
+                <span class="chip chip-warn">No sensor data</span>
+            @else
+                @if ($faultCount === 0)
+                    <span class="chip chip-ok">All 6 sensors healthy</span>
+                @else
+                    <span class="chip chip-bad">{{ $faultCount }} {{ \Illuminate\Support\Str::plural('sensor', $faultCount) }} fault</span>
+                @endif
+                <span class="chip {{ $isLive ? 'chip-ok' : 'chip-warn' }}">
+                    {{ $isLive ? 'Live' : 'Last seen' }} · {{ $readingAt->diffForHumans() }}
+                </span>
+            @endif
+        </div>
     </div>
 
-    <div class="targets-list">
-        @foreach ($ranges as $r)
-            @php
-                $isCalibrated = (bool) old("ranges.{$r->metric}.calibrated", $r->is_calibrated);
-                $isDhtFault = $reading && ! $reading->dht_ok && in_array($r->metric, ['temperature_c', 'humidity_pct'], true);
-                $liveVal = ($reading && ! $isDhtFault) ? $reading->{$r->metric} : null;
-                $formattedLive = $liveVal !== null ? rtrim(rtrim(number_format((float) $liveVal, 2), '0'), '.') : null;
-            @endphp
-            <section class="range-row {{ $isCalibrated ? 'is-calibrated' : 'is-uncalibrated' }}" data-range-card aria-labelledby="range-title-{{ $r->metric }}">
-                <div class="range-meta">
-                    <span class="range-index" aria-hidden="true">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
-                    <span class="range-status-bar" aria-hidden="true"></span>
-                    <div class="range-title-group">
-                        <h2 id="range-title-{{ $r->metric }}" class="name">
-                            {{ $r->label }}
-                            @if ($r->unit)<span class="range-unit">({{ $r->unit }})</span>@endif
-                        </h2>
-                        <div class="range-submeta">
-                            @if (isset($invertedHints[$r->metric]))
-                                <span class="range-hint-pill">{{ $invertedHints[$r->metric] }}</span>
-                            @endif
-                            @if ($isDhtFault)
-                                <span class="range-live range-live-fault">Live: Sensor fault</span>
-                            @elseif ($formattedLive !== null)
-                                <span class="range-live">Live: <strong>{{ $formattedLive }}@if ($r->unit) {{ $r->unit }}@endif</strong></span>
-                            @elseif ($reading)
-                                <span class="range-live range-live-empty">Live: –</span>
-                            @endif
-                        </div>
-                    </div>
-                </div>
+    <div class="targets-card">
+        <div class="targets-card-head">
+            <div>
+                <h2>Sensor settings</h2>
+                <p class="muted">Time ON is measured in seconds. Set Max SMS Alerts to 0 to disable SMS for a sensor.</p>
+            </div>
+        </div>
 
-                <div class="range-main">
-                    <div class="range-fields">
-                        <div class="field">
-                            <label for="min-{{ $r->metric }}">Minimum</label>
-                            <input id="min-{{ $r->metric }}" type="number" step="any" name="ranges[{{ $r->metric }}][min]" value="{{ old("ranges.{$r->metric}.min", $r->min_value) }}">
-                        </div>
-                        <div class="field">
-                            <label for="max-{{ $r->metric }}">Maximum</label>
-                            <input id="max-{{ $r->metric }}" type="number" step="any" name="ranges[{{ $r->metric }}][max]" value="{{ old("ranges.{$r->metric}.max", $r->max_value) }}" @if ($errors->has("ranges.{$r->metric}.max")) aria-invalid="true" @endif>
-                            @if ($errors->has("ranges.{$r->metric}.max"))<p class="error">{{ $errors->first("ranges.{$r->metric}.max") }}</p>@endif
-                        </div>
-                        <div class="field">
-                            <label for="ton-{{ $r->metric }}">Time of ON (seconds)</label>
-                            <input id="ton-{{ $r->metric }}" type="number" step="1" min="0" max="3600" name="ranges[{{ $r->metric }}][time_on_seconds]" value="{{ old("ranges.{$r->metric}.time_on_seconds", $r->time_on_seconds) }}" @if ($errors->has("ranges.{$r->metric}.time_on_seconds")) aria-invalid="true" @endif>
-                            @if ($errors->has("ranges.{$r->metric}.time_on_seconds"))<p class="error">{{ $errors->first("ranges.{$r->metric}.time_on_seconds") }}</p>@endif
-                        </div>
-                        <div class="field">
-                            <label for="rep-{{ $r->metric }}">Max SMS alerts</label>
-                            <input id="rep-{{ $r->metric }}" type="number" step="1" min="0" max="20" name="ranges[{{ $r->metric }}][max_alert_repeats]" value="{{ old("ranges.{$r->metric}.max_alert_repeats", $r->max_alert_repeats ?? 5) }}" @if ($errors->has("ranges.{$r->metric}.max_alert_repeats")) aria-invalid="true" @endif>
-                            @if ($errors->has("ranges.{$r->metric}.max_alert_repeats"))<p class="error">{{ $errors->first("ranges.{$r->metric}.max_alert_repeats") }}</p>@endif
-                        </div>
-                    </div>
+        <div class="targets-table-wrap">
+            <table class="targets-table">
+                <thead>
+                    <tr>
+                        <th>Sensor / Unit</th>
+                        <th>Live Current Reading</th>
+                        <th>
+                            Min
+                            <span class="th-sub">Alert below</span>
+                        </th>
+                        <th>
+                            Max
+                            <span class="th-sub">Alert above</span>
+                        </th>
+                        <th>
+                            Time ON (seconds)
+                            <span class="th-sub">Actuator sec</span>
+                        </th>
+                        <th>
+                            Max SMS Alerts
+                            <span class="th-sub">Cap / alert</span>
+                        </th>
+                        <th>Calibrated</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($ranges as $r)
+                        @php
+                            $isCalibrated = (bool) old("ranges.{$r->metric}.calibrated", $r->is_calibrated);
+                            $isDhtFault = $reading && ! $reading->dht_ok && in_array($r->metric, ['temperature_c', 'humidity_pct'], true);
+                            $liveVal = ($reading && ! $isDhtFault) ? $reading->{$r->metric} : null;
+                            $formattedLive = $liveVal !== null ? rtrim(rtrim(number_format((float) $liveVal, 2), '0'), '.') : null;
+                            $outOfRange = $liveVal !== null && (
+                                ($r->min_value !== null && (float) $liveVal < (float) $r->min_value) ||
+                                ($r->max_value !== null && (float) $liveVal > (float) $r->max_value)
+                            );
+                        @endphp
+                        <tr class="{{ $isCalibrated ? 'is-calibrated' : 'is-uncalibrated' }}" data-range-card>
+                            <td class="td-sensor">
+                                <div class="sensor-title">{{ $sensorTitles[$r->metric] ?? $r->label }}</div>
+                                <div class="sensor-meta-mono">{{ $r->metric }}@if ($r->unit) · {{ $r->unit }}@endif</div>
+                                <div class="sensor-equip">
+                                    <span>{{ $equipmentLabels[$r->metric] ?? 'Alert only' }}</span>
+                                    @if (isset($invertedHints[$r->metric]))
+                                        <span class="range-hint-pill">{{ $invertedHints[$r->metric] }}</span>
+                                    @endif
+                                </div>
+                            </td>
+                            <td class="td-live">
+                                @if ($isDhtFault)
+                                    <span class="chip chip-bad">Sensor fault</span>
+                                @elseif ($formattedLive !== null)
+                                    <span class="chip {{ $outOfRange ? 'chip-warn' : 'chip-ok' }}">
+                                        {{ $formattedLive }}@if ($r->unit) {{ $r->unit }}@endif
+                                    </span>
+                                @else
+                                    <span class="chip chip-mute">–</span>
+                                @endif
+                            </td>
+                            <td class="td-input">
+                                <input id="min-{{ $r->metric }}" class="targets-input" type="number" step="any" name="ranges[{{ $r->metric }}][min]" value="{{ old("ranges.{$r->metric}.min", $r->min_value) }}" aria-label="{{ $sensorTitles[$r->metric] ?? $r->label }} minimum">
+                            </td>
+                            <td class="td-input">
+                                <input id="max-{{ $r->metric }}" class="targets-input" type="number" step="any" name="ranges[{{ $r->metric }}][max]" value="{{ old("ranges.{$r->metric}.max", $r->max_value) }}" aria-label="{{ $sensorTitles[$r->metric] ?? $r->label }} maximum" @if ($errors->has("ranges.{$r->metric}.max")) aria-invalid="true" @endif>
+                                @if ($errors->has("ranges.{$r->metric}.max"))<p class="error">{{ $errors->first("ranges.{$r->metric}.max") }}</p>@endif
+                            </td>
+                            <td class="td-input">
+                                <input id="ton-{{ $r->metric }}" class="targets-input" type="number" step="1" min="0" max="3600" name="ranges[{{ $r->metric }}][time_on_seconds]" value="{{ old("ranges.{$r->metric}.time_on_seconds", $r->time_on_seconds) }}" aria-label="{{ $sensorTitles[$r->metric] ?? $r->label }} time on seconds" @if ($errors->has("ranges.{$r->metric}.time_on_seconds")) aria-invalid="true" @endif>
+                                @if ($errors->has("ranges.{$r->metric}.time_on_seconds"))<p class="error">{{ $errors->first("ranges.{$r->metric}.time_on_seconds") }}</p>@endif
+                            </td>
+                            <td class="td-input">
+                                <input id="rep-{{ $r->metric }}" class="targets-input" type="number" step="1" min="0" max="20" name="ranges[{{ $r->metric }}][max_alert_repeats]" value="{{ old("ranges.{$r->metric}.max_alert_repeats", $r->max_alert_repeats ?? 5) }}" aria-label="{{ $sensorTitles[$r->metric] ?? $r->label }} max SMS alerts" @if ($errors->has("ranges.{$r->metric}.max_alert_repeats")) aria-invalid="true" @endif>
+                                @if ($errors->has("ranges.{$r->metric}.max_alert_repeats"))<p class="error">{{ $errors->first("ranges.{$r->metric}.max_alert_repeats") }}</p>@endif
+                            </td>
+                            <td class="td-cal">
+                                <input type="hidden" name="ranges[{{ $r->metric }}][calibrated]" value="0">
+                                <label class="cal-toggle cal-toggle-compact" for="cal-{{ $r->metric }}">
+                                    <input id="cal-{{ $r->metric }}" class="cal-toggle-input" type="checkbox" name="ranges[{{ $r->metric }}][calibrated]" value="1" data-cal-toggle @checked($isCalibrated)>
+                                    <span class="cal-toggle-track" aria-hidden="true"></span>
+                                    <span class="cal-toggle-text" data-cal-state>{{ $isCalibrated ? 'Yes' : 'No' }}</span>
+                                </label>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
 
-                    @if ($r->note)<p class="note">{{ $r->note }}</p>@endif
-                </div>
-
-                <div class="range-cal">
-                    <input type="hidden" name="ranges[{{ $r->metric }}][calibrated]" value="0">
-                    <label class="cal-toggle" for="cal-{{ $r->metric }}">
-                        <input id="cal-{{ $r->metric }}" class="cal-toggle-input" type="checkbox" name="ranges[{{ $r->metric }}][calibrated]" value="1" data-cal-toggle @checked($isCalibrated)>
-                        <span class="cal-toggle-track" aria-hidden="true"></span>
-                        <span class="cal-toggle-text">Calibrated</span>
-                    </label>
-                </div>
-            </section>
-        @endforeach
-    </div>
-
-    <div class="form-actions targets-actions">
-        <span class="targets-actions-hint muted">Applies to website alerts and chart green zones.</span>
-        <button class="btn btn-primary" type="submit">Save target ranges</button>
+        <div class="targets-card-foot">
+            <span class="muted">Changes apply to Greenhouse 01.</span>
+            <button class="btn btn-primary" type="submit">Save Target Ranges</button>
+        </div>
     </div>
 </form>
-<p class="muted mt-2 maxw-m">These values control the website's alerts and bands. The greenhouse's own rules run on the controller and use the values programmed into its firmware, so change both when you recalibrate.</p>
 @else
 <div class="table-wrap"><table class="data">
     <thead><tr><th>Measurement</th><th class="num">Minimum</th><th class="num">Maximum</th><th class="num">Time of ON</th><th class="num">Max SMS alerts</th><th>Status</th></tr></thead>

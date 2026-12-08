@@ -12,10 +12,23 @@ use Illuminate\View\View;
 
 class MessageController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $messages = ContactMessage::orderByRaw("CASE status WHEN 'new' THEN 0 ELSE 1 END")
+            ->latest()
+            ->simplePaginate(20);
+
+        $selectedId = (int) $request->query('message', 0);
+        $selectedMessage = $selectedId
+            ? ($messages->getCollection()->firstWhere('id', $selectedId) ?? ContactMessage::find($selectedId))
+            : null;
+        $selectedMessage ??= $messages->first();
+
         return view('admin.messages.index', [
-            'messages' => ContactMessage::orderByRaw("CASE status WHEN 'new' THEN 0 ELSE 1 END")->latest()->simplePaginate(20),
+            'messages' => $messages,
+            'selectedMessage' => $selectedMessage,
+            'newCount' => ContactMessage::where('status', 'new')->count(),
+            'totalCount' => ContactMessage::count(),
         ]);
     }
 

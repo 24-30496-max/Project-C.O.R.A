@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\Faq;
 use App\Models\Testimonial;
 use App\Services\ContentCache;
 use Illuminate\Http\RedirectResponse;
@@ -15,7 +16,8 @@ class TestimonialController extends Controller
 {
     public function index(): View
     {
-        return view('admin.testimonials', [
+        return view('admin.faq-testimonials', [
+            'faqs' => Faq::orderBy('sort_order')->get(),
             'testimonials' => Testimonial::orderByRaw("CASE status WHEN 'pending' THEN 0 ELSE 1 END")->latest()->get(),
         ]);
     }
@@ -25,6 +27,7 @@ class TestimonialController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
+            'author_email' => ['nullable', 'email', 'max:190'],
             'role_title' => ['nullable', 'string', 'max:120'],
             'body' => ['required', 'string', 'min:20', 'max:600'],
             'consent_given' => ['accepted'],

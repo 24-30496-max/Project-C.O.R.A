@@ -14,10 +14,39 @@ use Illuminate\View\View;
 
 class ArticleController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $articles = Article::orderByDesc('created_at')
+            ->select([
+                'id', 'title', 'slug', 'category', 'summary', 'body',
+                'reading_minutes', 'cover_image_path', 'cover_image_alt',
+                'image', 'is_published', 'published_at',
+            ])
+            ->simplePaginate(20);
+
+        $editing = null;
+        if ($slug = $request->query('edit')) {
+            $editing = $articles->getCollection()->firstWhere('slug', $slug)
+                ?? Article::where('slug', $slug)->first();
+        }
+
+        $categories = collect([
+            'Growing Guides',
+            'Telemetry',
+            'Project Updates',
+            'SDG 2',
+            'Greenhouse farming',
+            'Irrigation',
+            'Sensors',
+        ])->merge(Article::query()->distinct()->pluck('category'))
+          ->filter()
+          ->unique()
+          ->values();
+
         return view('admin.articles.index', [
-            'articles' => Article::orderByDesc('created_at')->select(['id', 'title', 'slug', 'category', 'is_published', 'published_at'])->simplePaginate(20),
+            'articles' => $articles,
+            'editing' => $editing,
+            'categories' => $categories,
         ]);
     }
 
@@ -88,6 +117,16 @@ class ArticleController extends Controller
 
     private function storeCoverImage(Request $request, Article $article): void
     {
+        if ($request->boolean('remove_cover_image') && ! $request->hasFile('cover_image')) {
+            if ($article->cover_image_path) {
+                Storage::disk('public')->delete($article->cover_image_path);
+            }
+            $article->cover_image_path = null;
+            $article->cover_image_alt = null;
+
+            return;
+        }
+
         if (! $request->hasFile('cover_image')) {
             return;
         }
