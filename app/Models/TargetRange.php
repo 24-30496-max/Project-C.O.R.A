@@ -74,12 +74,19 @@ class TargetRange extends Model
         }
 
         if ($gas = $ranges->get('gas_raw')) {
+            if ($gas->min_value !== null) {
+                $thresholds['gas_min_pct'] = round(max(0.0, min(100.0, (float) $gas->min_value)), 1);
+            }
             if ($gas->max_value !== null) {
+                $maxPct = round(max(0.0, min(100.0, (float) $gas->max_value)), 1);
+                $thresholds['gas_max_pct'] = $maxPct;
+
                 $clean = (float) config('cora.mq_adc_clean', 150);
                 $alert = (float) config('cora.mq_adc_alert', 1500);
-                $raw = $clean + (((float) $gas->max_value / 100.0) * ($alert - $clean));
+                $raw = $clean + (($maxPct / 100.0) * ($alert - $clean));
                 $thresholds['mq_on'] = round(($raw / 4095) * 3.3, 2);
             }
+            $thresholds['gas_enabled'] = (bool) $gas->is_calibrated;
         }
 
         if ($water = $ranges->get('water_distance_cm')) {

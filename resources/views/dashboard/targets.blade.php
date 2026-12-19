@@ -31,7 +31,7 @@
         'soil_raw' => 'Controls Irrigation Pump',
         'light_lux' => 'Alert only',
         'water_distance_cm' => 'Alert only',
-        'gas_raw' => 'Alert only',
+        'gas_raw' => 'Controls Ventilation Fans',
     ];
     $invertedHints = [
         'water_distance_cm' => 'Larger = Lower Tank',

@@ -72,11 +72,19 @@ class SimulateGreenhouse extends Command
             // --- automation rules (file.md section 9) ---
             $soilMax = $ranges->get('soil_raw')?->max_value;
             $luxMin = $ranges->get('light_lux')?->min_value;
-            $gasMax = $ranges->get('gas_raw')?->max_value;
+            $gasRange = $ranges->get('gas_raw');
+            $gasMax = $gasRange?->max_value;
+            $gasEnabled = (bool) ($gasRange?->is_calibrated ?? true);
             $tankMax = $ranges->get('water_distance_cm')?->max_value;
 
             $tankLow = $tankMax !== null && $s['tank'] > $tankMax;
             $tempHigh = $s['temp'] >= $rules['temp_high_c'];
+            $gasPct = \App\Support\SensorConverter::gasPct($s['gas']) ?? 0.0;
+            $gasNeedFan = false;
+            if ($gasEnabled && $gasMax !== null) {
+                $gasHyst = max(0.0, (float) $gasMax - 5.0);
+                $gasNeedFan = $gasPct > (float) $gasMax || ($s['out']['fans'] && $gasPct > $gasHyst);
+            }
 
             $s['override'] = array_filter($s['override'], fn ($o) => $o['until'] > $now);
 
@@ -86,7 +94,7 @@ class SimulateGreenhouse extends Command
                 $auto = [
                     'grow_lights' => $luxMin !== null && $lux < $luxMin,
                     'humidifier' => $tempHigh,
-                    'fans' => $gasMax !== null && $s['gas'] > $gasMax,
+                    'fans' => $tempHigh || $gasNeedFan,
                     'vent_open' => ! $tempHigh,
                 ];
 

@@ -26,8 +26,8 @@ class GreenhouseSeeder extends Seeder
                 'The grow lights switch on below the minimum (darkness) and the mesh cover closes above the maximum. Starting point: calibrate for your site.'],
             ['water_distance_cm', 'Water level (distance to surface)', 'cm', 5, 20, 120, false,
                 'A larger distance means a lower water level. Measure the distance at your real lowest safe tank level.'],
-            ['gas_raw', 'Air quality (MQ-135)', '%', 0, 30, 0, false,
-                'Percentage index (0–100%) calibrated from MQ-135 raw ADC bounds. Calibrate after the sensor has warmed up.'],
+            ['gas_raw', 'Air quality (MQ-135)', '%', 0, 30, 0, true,
+                'Percentage index (0–100%). Turns R2 Ventilation Fans ON above maximum (default 30%) and OFF with hysteresis.'],
         ];
 
         foreach ($ranges as [$metric, $label, $unit, $min, $max, $timeOn, $calibrated, $note]) {
