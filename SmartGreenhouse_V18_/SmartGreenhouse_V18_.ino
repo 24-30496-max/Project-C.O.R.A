@@ -1,15 +1,16 @@
 // ============================================================================
-// Project C.O.R.A. — Final Integrated Controller (ESP32-S3) — v18.1 Dual-Mode
+// Project C.O.R.A. — Final Integrated Controller (ESP32-S3) — v18.2 Dual-Mode + AI
 // - Password-Protected WiFiManager Portal ("Project-CORA-Setup") + NVS Storage
+//   * Fillable Portal Fields: Mode, Local/Cloud Hosts, Reverb Keys, Device ID,
+//     Device API Key, AI Endpoint Path, Pump Cap (ms), Tank Cutoff (cm), Banner
 // - Built-In ESP32-S3 RGB Status LED (GPIO 48 / RGB_BUILTIN):
 //     * Blinking Purple -> WiFi Setup Portal Open
 //     * Solid Red       -> E-Stop Latched (ERR 000)
 //     * Solid Amber     -> Sensor/Threshold Warning (ERR 001-007) or Offline
 //     * Solid Cyan      -> ONLINE Mode (Laravel Cloud Active)
 //     * Solid Green     -> LOCAL Mode (LAN Active)
-// - Dual-Mode Server Target (LOCAL LAN vs. ONLINE Laravel Cloud HTTPS/WSS)
 // - Dedicated FreeRTOS Button Task (5ms scan + 25ms stable-state filter on Core 0)
-// - 4-Page 20x4 I2C LCD UI + Priority Error Codes ERR 000 - ERR 007
+// - 5-Page 20x4 I2C LCD UI (Pages 1-4 Hardware + Page 5 C.O.R.A. AI Summary)
 // ============================================================================
 
 #include <Arduino.h>
@@ -27,7 +28,6 @@
 #include <ESP32Servo.h>
 #include "driver/gpio.h"
 
-// Forward-declare struct so Arduino IDE's auto-generated function prototypes compile cleanly
 struct DebouncedBtn;
 
 // ============================================================================
@@ -67,46 +67,63 @@ constexpr uint8_t ESTOP_TRIGGER_LEVEL = LOW;
 #ifndef RGB_BUILTIN
   #define RGB_BUILTIN 48
 #endif
-constexpr uint8_t RGB_LEVEL         = 35;  // Safe, glare-free brightness (0-255)
+constexpr uint8_t RGB_LEVEL         = 35;
 
 // ============================================================================
-// 1B. DUAL-MODE WI-FI, LARAVEL REVERB & HTTP API CONFIGURATION (PERSISTENT NVS)
+// 1B. PORTAL-CONFIGURABLE SETTINGS (PERSISTENT NVS)
 // ============================================================================
 Preferences prefs;
 
-// WiFiManager Captive Portal Credentials (Password MUST be 8-63 chars for WPA2)
 const char* AP_PORTAL_SSID          = "Project-CORA-Setup";
 const char* AP_PORTAL_PASS          = "cora2026setup";
 
-// Default values (overwritten by NVS / WiFiManager Portal)
-bool useCloudMode                   = false; // false = LOCAL (default, $0 cloud), true = ONLINE (Laravel Cloud)
-
+// Fillable in Captive Portal (192.168.4.1) & persisted in NVS
+bool useCloudMode                   = false;
 char localServerHost[48]            = "192.168.8.101";
 constexpr uint16_t LOCAL_HTTP_PORT  = 8000;
 constexpr uint16_t LOCAL_REVERB_PORT= 8080;
 char localReverbKey[48]             = "cora-local-key";
 
-char cloudAppHost[80]               = "greenhouse-web.laravel.cloud";     // Your Laravel Cloud domain (no https://)
-char cloudReverbHost[80]            = "ws-greenhouse-web.laravel.cloud";  // Your Laravel Cloud Reverb host
+char cloudAppHost[80]               = "greenhouse-web.laravel.cloud";
+char cloudReverbHost[80]            = "ws-greenhouse-web.laravel.cloud";
 constexpr uint16_t CLOUD_REVERB_PORT= 443;
 char cloudReverbKey[48]             = "replace_with_cloud_reverb_key";
+
+char deviceId[32]                   = "esp32-01";
+char deviceApiKey[64]               = "cora_esp32_01_secret_key_2026_abcdef";
+char aiSummaryPath[64]              = "/api/esp32/tft-summary";
+char lcdFooterBanner[21]            = "BSIT NT 3101";
+
+unsigned long maxPumpRuntimeMs      = 8000UL;
+float tankLowWarnCm                 = 15.0f;
 
 String apiTelemetryUrl;
 String apiV1PollUrl;
 String apiV1AckUrl;
+String apiAiSummaryUrl;
+String reverbChannelName;
 
-const char* DEVICE_API_KEY          = "cora_esp32_01_secret_key_2026_abcdef";
-const char* DEVICE_ID               = "esp32-01";
-const char* REVERB_CHANNEL          = "greenhouse.esp32-01";
 constexpr unsigned long TELEMETRY_INTERVAL_MS = 2000UL;
 constexpr unsigned long COMMAND_POLL_MS       = 750UL;
+constexpr unsigned long AI_SUMMARY_POLL_MS    = 15000UL; // Poll AI summary every 15s (zero extra Gemini quota)
 
 WebSocketsClient webSocket;
 WiFiClient plainClient;
 WiFiClientSecure secureClient;
 
 // ============================================================================
-// 1C. ONBOARD RGB LED HELPER
+// 1C. C.O.R.A. AI LIVE STATE (DISPLAYED ON LCD PAGE 5/5)
+// ============================================================================
+struct CoraAiState {
+  bool synced         = false;
+  int envScore        = -1;
+  char status[16]     = "WAITING";
+  char line1[21]      = "No AI sync yet";
+  char line2[21]      = "Enable web push";
+} coraAi;
+
+// ============================================================================
+// 1D. ONBOARD RGB LED & ENDPOINT BUILDER
 // ============================================================================
 void setRgbColor(uint8_t r, uint8_t g, uint8_t b) {
   neopixelWrite(RGB_BUILTIN, r, g, b);
@@ -130,13 +147,17 @@ void rebuildEndpointsAndSocket() {
     activeReverbKey  = localReverbKey;
   }
 
-  apiTelemetryUrl = base + "/api/devices/telemetry";
-  apiV1PollUrl    = base + "/api/v1/device/poll";
-  apiV1AckUrl     = base + "/api/v1/device/ack";
+  String pathPrefix = (aiSummaryPath[0] == '/') ? String(aiSummaryPath) : (String("/") + aiSummaryPath);
 
-  Serial.printf("[NET ] Mode: %s | API Base: %s | WS: %s:%u\n",
+  apiTelemetryUrl   = base + "/api/devices/telemetry";
+  apiV1PollUrl      = base + "/api/v1/device/poll";
+  apiV1AckUrl       = base + "/api/v1/device/ack";
+  apiAiSummaryUrl   = base + pathPrefix;
+  reverbChannelName = String("greenhouse.") + deviceId;
+
+  Serial.printf("[NET ] Mode: %s | API Base: %s | AI: %s\n",
                 useCloudMode ? "ONLINE (LARAVEL CLOUD TLS)" : "LOCAL (LAN)",
-                base.c_str(), activeReverbHost, activeReverbPort);
+                base.c_str(), apiAiSummaryUrl.c_str());
 
   webSocket.disconnect();
   String wsPath = String("/app/") + activeReverbKey + "?protocol=7&client=esp32-cora&version=1.0";
@@ -180,8 +201,6 @@ constexpr float HUMID_EXHAUST_ON_PCT  = 82.0f;
 constexpr float LUX_LIGHTS_ON         = 350.0f;
 constexpr float LUX_LIGHTS_OFF        = 650.0f;
 
-constexpr float TANK_LOW_WARN_CM      = 15.0f;
-
 constexpr uint8_t DAY_START_HOUR      = 6;
 constexpr uint8_t DAY_END_HOUR        = 20;
 
@@ -191,7 +210,6 @@ constexpr int SERVO_OPEN_US                  = 1200;
 constexpr unsigned long MESH_CLOSE_TRAVEL_MS = 12500UL;
 constexpr unsigned long MESH_OPEN_TRAVEL_MS  = 11500UL;
 
-constexpr unsigned long MAX_PUMP_RUNTIME_MS   = 8000UL;
 constexpr unsigned long PUMP_COOLDOWN_MS      = 1800000UL;
 constexpr unsigned long MAX_HUMID_RUNTIME_MS  = 180000UL;
 constexpr unsigned long ESTOP_DEBOUNCE_MS     = 30UL;
@@ -201,6 +219,8 @@ constexpr unsigned long BTN42_SHORT_MAX_MS    = 800UL;
 constexpr unsigned long BTN42_LONG_MODE_MS    = 1200UL;
 constexpr unsigned long BTN42_ESTOP_RESET_MS  = 2000UL;
 constexpr unsigned long WIFI_RESET_HOLD_MS    = 3000UL;
+
+constexpr uint8_t TOTAL_LCD_PAGES     = 5; // Pages 1-4 Hardware + Page 5 C.O.R.A. AI
 
 // ============================================================================
 // 3. HARDWARE OBJECTS & SYSTEM STATE
@@ -235,6 +255,7 @@ unsigned long lastPumpOffMs   = 0;
 unsigned long lastDhtReadMs   = 0;
 unsigned long lastTelemetryMs = 0;
 unsigned long lastPollMs      = 0;
+unsigned long lastAiPollMs    = 0;
 bool wsSubscribed             = false;
 bool stateDirty               = false;
 
@@ -258,6 +279,7 @@ void getPage1StatusLine(char* outBuf, size_t bufLen);
 void sendTelemetryOverWs(const char* eventName);
 void postTelemetryToLaravel();
 void pollAndAckCommands();
+void pollAiSummaryFromLaravel();
 
 // ============================================================================
 // 3B. FREERTOS 25ms STABLE-STATE BUTTON FILTER (CORE 0 BACKGROUND TASK)
@@ -426,7 +448,7 @@ void initLcdAuto() {
 }
 
 // ============================================================================
-// 5. SAFE RELAY & 360° SERVO CONTROL
+// 5. SAFE RELAY & 360° SERVO CONTROL (WITH LOW-TANK INTERLOCK)
 // ============================================================================
 void initRelaysSafeState() {
   for (uint8_t i = 0; i < 4; i++) {
@@ -436,6 +458,10 @@ void initRelaysSafeState() {
     relayState[i]   = false;
     relayStartMs[i] = 0;
   }
+}
+
+bool isTankLowBlocked() {
+  return (!isnan(sensors.waterDistCm) && sensors.waterDistCm > tankLowWarnCm);
 }
 
 void startMeshMove(bool closeMesh, const char* source) {
@@ -485,6 +511,13 @@ void forceAllSafeOff(const char* reason) {
 void setRelay(uint8_t ch, bool turnOn, const char* source) {
   if (estopLatched && turnOn) return;
 
+  // Hard Low-Tank Interlock for R1: Water Pump
+  if (ch == 0 && turnOn && isTankLowBlocked()) {
+    Serial.printf("[SAFE] Blocked R1:Pump (%s) -> Tank Low (%.1fcm > %.1fcm)\n",
+                  source, sensors.waterDistCm, tankLowWarnCm);
+    return;
+  }
+
   if (turnOn && !relayState[ch]) {
     digitalWrite(RELAY_PINS[ch], RELAY_ON);
     relayState[ch]   = true;
@@ -510,8 +543,58 @@ void setRelay(uint8_t ch, bool turnOn, const char* source) {
 }
 
 // ============================================================================
-// 5B. DUAL-MODE LARAVEL V1 COMMAND POLL/ACK + REVERB WS + TELEMETRY
+// 5B. C.O.R.A. AI SUMMARY PARSER & LARAVEL V1 COMMAND POLL/ACK + REVERB WS
 // ============================================================================
+void applyAiSummaryJson(JsonObject obj) {
+  if (obj["env_score"].is<int>()) {
+    coraAi.envScore = obj["env_score"].as<int>();
+  } else if (obj["score"].is<int>()) {
+    coraAi.envScore = obj["score"].as<int>();
+  }
+
+  const char* st = obj["status"] | "";
+  if (strlen(st) > 0) {
+    strncpy(coraAi.status, st, sizeof(coraAi.status) - 1);
+    coraAi.status[sizeof(coraAi.status) - 1] = '\0';
+  }
+
+  const char* summary = obj["insight"] | (obj["summary"] | "");
+  if (strlen(summary) > 0) {
+    size_t len = strlen(summary);
+    strncpy(coraAi.line1, summary, 20);
+    coraAi.line1[20] = '\0';
+
+    if (len > 20) {
+      strncpy(coraAi.line2, summary + 20, 20);
+      coraAi.line2[20] = '\0';
+    } else {
+      coraAi.line2[0] = '\0';
+    }
+    coraAi.synced = true;
+  }
+}
+
+void pollAiSummaryFromLaravel() {
+  if (WiFi.status() != WL_CONNECTED) return;
+
+  HTTPClient http;
+  if (!beginDualHttp(http, apiAiSummaryUrl, useCloudMode ? 3000 : 1200)) return;
+  http.addHeader("Accept", "application/json");
+  http.addHeader("X-API-Key", deviceApiKey);
+
+  int code = http.GET();
+  if (code == 200) {
+    String payload = http.getString();
+    JsonDocument doc;
+    if (!deserializeJson(doc, payload)) {
+      applyAiSummaryJson(doc.as<JsonObject>());
+      if (lcdPage == 5) updateLcd();
+      Serial.printf("[AI  ] Synced Score:%d%% Status:%s\n", coraAi.envScore, coraAi.status);
+    }
+  }
+  http.end();
+}
+
 void sendV1CommandAck(int commandId, const char* equipmentKey, bool isOn, const char* source) {
   if (WiFi.status() != WL_CONNECTED) return;
 
@@ -528,7 +611,7 @@ void sendV1CommandAck(int commandId, const char* equipmentKey, bool isOn, const 
   if (!beginDualHttp(http, apiV1AckUrl, useCloudMode ? 3000 : 1500)) return;
   http.addHeader("Content-Type", "application/json");
   http.addHeader("Accept", "application/json");
-  http.addHeader("X-API-Key", DEVICE_API_KEY);
+  http.addHeader("X-API-Key", deviceApiKey);
 
   int code = http.POST(body);
   if (code > 0) {
@@ -565,6 +648,14 @@ void executePolledCommand(int commandId, const char* key, const char* action) {
     return;
   }
 
+  if (strcmp(key, "mode") == 0 || strcmp(key, "system_mode") == 0) {
+    manualMode = (strcasecmp(action, "MANUAL") == 0 || strcasecmp(action, "OFF") == 0);
+    stateDirty = true;
+    updateLcd();
+    sendV1CommandAck(commandId, key, !manualMode, "ai_or_web");
+    return;
+  }
+
   bool turnOn = (strcasecmp(action, "ON") == 0);
 
   if (estopLatched) {
@@ -573,29 +664,29 @@ void executePolledCommand(int commandId, const char* key, const char* action) {
     return;
   }
 
-  if (strcmp(key, "water_pump") == 0 || strcmp(key, "pump") == 0) {
+  if (strcmp(key, "water_pump") == 0 || strcmp(key, "pump") == 0 || strcmp(key, "r1") == 0) {
     manualMode = true;
-    setRelay(0, turnOn, "WEB V1 POLL");
+    setRelay(0, turnOn, "WEB/AI V1 POLL");
     updateLcd();
     sendV1CommandAck(commandId, key, relayState[0], "manual");
-  } else if (strcmp(key, "ventilation_fans") == 0 || strcmp(key, "exhaust_fan") == 0 || strcmp(key, "exhaust_fans") == 0) {
+  } else if (strcmp(key, "ventilation_fans") == 0 || strcmp(key, "exhaust_fan") == 0 || strcmp(key, "exhaust_fans") == 0 || strcmp(key, "r2") == 0) {
     manualMode = true;
-    setRelay(1, turnOn, "WEB V1 POLL");
+    setRelay(1, turnOn, "WEB/AI V1 POLL");
     updateLcd();
     sendV1CommandAck(commandId, key, relayState[1], "manual");
-  } else if (strcmp(key, "grow_lights") == 0 || strcmp(key, "grow_light") == 0) {
+  } else if (strcmp(key, "grow_lights") == 0 || strcmp(key, "grow_light") == 0 || strcmp(key, "r3") == 0) {
     manualMode = true;
-    setRelay(2, turnOn, "WEB V1 POLL");
+    setRelay(2, turnOn, "WEB/AI V1 POLL");
     updateLcd();
     sendV1CommandAck(commandId, key, relayState[2], "manual");
-  } else if (strcmp(key, "humidifier") == 0) {
+  } else if (strcmp(key, "humidifier") == 0 || strcmp(key, "r4") == 0) {
     manualMode = true;
-    setRelay(3, turnOn, "WEB V1 POLL");
+    setRelay(3, turnOn, "WEB/AI V1 POLL");
     updateLcd();
     sendV1CommandAck(commandId, key, relayState[3], "manual");
   } else if (strcmp(key, "mesh_cover") == 0 || strcmp(key, "shade_mesh") == 0) {
     manualMode = true;
-    startMeshMove(turnOn, "WEB V1 POLL");
+    startMeshMove(turnOn, "WEB/AI V1 POLL");
     updateLcd();
     sendV1CommandAck(commandId, key, turnOn, "manual");
   } else {
@@ -609,7 +700,7 @@ void pollAndAckCommands() {
   HTTPClient http;
   if (!beginDualHttp(http, apiV1PollUrl, useCloudMode ? 2500 : 1000)) return;
   http.addHeader("Accept", "application/json");
-  http.addHeader("X-API-Key", DEVICE_API_KEY);
+  http.addHeader("X-API-Key", deviceApiKey);
 
   int code = http.GET();
   if (code == 200) {
@@ -623,6 +714,11 @@ void pollAndAckCommands() {
         lcdPage      = 1;
         forceAllSafeOff("SERVER EMERGENCY_LOCKED");
         updateLcd();
+      }
+
+      // Optional embedded AI summary in poll payload
+      if (doc["ai_summary"].is<JsonObject>()) {
+        applyAiSummaryJson(doc["ai_summary"].as<JsonObject>());
       }
 
       JsonArray cmds = doc["commands"].as<JsonArray>();
@@ -642,8 +738,8 @@ void populateTelemetryObject(JsonObject data) {
   getPage1StatusLine(statusLine, sizeof(statusLine));
   bool meshClosed = (meshState == MeshState::CLOSED || meshState == MeshState::CLOSING);
 
-  data["device_id"]     = DEVICE_ID;
-  data["device_uid"]    = DEVICE_ID;
+  data["device_id"]     = deviceId;
+  data["device_uid"]    = deviceId;
   data["mode"]          = manualMode ? "manual" : "auto";
   data["estop"]         = estopLatched;
   data["emergency_stop"]= estopLatched;
@@ -690,8 +786,8 @@ void postTelemetryToLaravel() {
   if (!beginDualHttp(http, apiTelemetryUrl, useCloudMode ? 3000 : 1500)) return;
   http.addHeader("Content-Type", "application/json");
   http.addHeader("Accept", "application/json");
-  http.addHeader("X-API-Key", DEVICE_API_KEY);
-  http.addHeader("X-Device-Key", DEVICE_API_KEY);
+  http.addHeader("X-API-Key", deviceApiKey);
+  http.addHeader("X-Device-Key", deviceApiKey);
 
   int httpCode = http.POST(jsonBody);
   if (httpCode > 0) {
@@ -740,23 +836,23 @@ void handleRemoteEquipmentCommand(const char* actuator, bool state) {
 
   if (strcmp(actuator, "pump") == 0 || strcmp(actuator, "water_pump") == 0 || strcmp(actuator, "r1") == 0) {
     manualMode = true;
-    setRelay(0, state, "WEB REVERB");
+    setRelay(0, state, "WEB/AI REVERB");
     updateLcd();
   } else if (strcmp(actuator, "exhaust_fan") == 0 || strcmp(actuator, "exhaust_fans") == 0 || strcmp(actuator, "ventilation_fans") == 0 || strcmp(actuator, "r2") == 0) {
     manualMode = true;
-    setRelay(1, state, "WEB REVERB");
+    setRelay(1, state, "WEB/AI REVERB");
     updateLcd();
   } else if (strcmp(actuator, "grow_light") == 0 || strcmp(actuator, "grow_lights") == 0 || strcmp(actuator, "r3") == 0) {
     manualMode = true;
-    setRelay(2, state, "WEB REVERB");
+    setRelay(2, state, "WEB/AI REVERB");
     updateLcd();
   } else if (strcmp(actuator, "humidifier") == 0 || strcmp(actuator, "r4") == 0) {
     manualMode = true;
-    setRelay(3, state, "WEB REVERB");
+    setRelay(3, state, "WEB/AI REVERB");
     updateLcd();
   } else if (strcmp(actuator, "shade_mesh") == 0 || strcmp(actuator, "mesh_cover") == 0) {
     manualMode = true;
-    startMeshMove(state, "WEB REVERB");
+    startMeshMove(state, "WEB/AI REVERB");
     updateLcd();
   }
 }
@@ -764,7 +860,7 @@ void handleRemoteEquipmentCommand(const char* actuator, bool state) {
 void subscribeToReverbChannel() {
   JsonDocument doc;
   doc["event"] = "pusher:subscribe";
-  doc["data"]["channel"] = REVERB_CHANNEL;
+  doc["data"]["channel"] = reverbChannelName;
 
   String out;
   serializeJson(doc, out);
@@ -776,7 +872,7 @@ void sendTelemetryOverWs(const char* eventName) {
 
   JsonDocument doc;
   doc["event"]   = eventName;
-  doc["channel"] = REVERB_CHANNEL;
+  doc["channel"] = reverbChannelName;
   populateTelemetryObject(doc["data"].to<JsonObject>());
 
   String out;
@@ -808,7 +904,7 @@ void onWebSocketEvent(WStype_t type, uint8_t* payload, size_t length) {
       if (strcmp(event, "pusher_internal:subscription_succeeded") == 0) {
         wsSubscribed = true;
         stateDirty   = true;
-        Serial.printf("[WS  ] Subscribed to channel '%s'\n", REVERB_CHANNEL);
+        Serial.printf("[WS  ] Subscribed to channel '%s'\n", reverbChannelName.c_str());
       } else if (strcmp(event, "pusher:ping") == 0) {
         webSocket.sendTXT("{\"event\":\"pusher:pong\",\"data\":{}}");
       } else if (strcmp(event, "equipment.command") == 0) {
@@ -823,6 +919,17 @@ void onWebSocketEvent(WStype_t type, uint8_t* payload, size_t length) {
           const char* actuator = doc["data"]["actuator"] | "";
           bool state           = doc["data"]["state"] | false;
           handleRemoteEquipmentCommand(actuator, state);
+        }
+      } else if (strcmp(event, "ai.summary") == 0) {
+        if (doc["data"].is<const char*>()) {
+          JsonDocument inner;
+          if (!deserializeJson(inner, doc["data"].as<const char*>())) {
+            applyAiSummaryJson(inner.as<JsonObject>());
+            if (lcdPage == 5) updateLcd();
+          }
+        } else if (doc["data"].is<JsonObject>()) {
+          applyAiSummaryJson(doc["data"].as<JsonObject>());
+          if (lcdPage == 5) updateLcd();
         }
       }
       break;
@@ -848,40 +955,61 @@ void toggleNetworkMode() {
 }
 
 void onPortalEntered(WiFiManager* myWiFiManager) {
-  setRgbColor(RGB_LEVEL, 0, RGB_LEVEL); // Solid Purple while portal starts
+  setRgbColor(RGB_LEVEL, 0, RGB_LEVEL);
   Serial.printf("[WIFI] Portal active! Connect to SSID '%s' (Pass: '%s') -> http://192.168.4.1\n",
                 AP_PORTAL_SSID, AP_PORTAL_PASS);
 }
 
 void initWifiAndReverb() {
   prefs.begin("cora", false);
-  useCloudMode      = prefs.getBool("cloud_mode", false);
-  String sLocalIp   = prefs.getString("local_ip", "192.168.8.101");
-  String sLocalKey  = prefs.getString("local_key", "cora-local-key");
-  String sCloudApp  = prefs.getString("cloud_app", "greenhouse-web.laravel.cloud");
-  String sCloudWs   = prefs.getString("cloud_ws", "ws-greenhouse-web.laravel.cloud");
-  String sCloudKey  = prefs.getString("cloud_key", "replace_with_cloud_reverb_key");
+  useCloudMode       = prefs.getBool("cloud_mode", false);
+  String sLocalIp    = prefs.getString("local_ip", "192.168.8.101");
+  String sLocalKey   = prefs.getString("local_key", "cora-local-key");
+  String sCloudApp   = prefs.getString("cloud_app", "greenhouse-web.laravel.cloud");
+  String sCloudWs    = prefs.getString("cloud_ws", "ws-greenhouse-web.laravel.cloud");
+  String sCloudKey   = prefs.getString("cloud_key", "replace_with_cloud_reverb_key");
+  String sDevId      = prefs.getString("dev_id", "esp32-01");
+  String sDevApiKey  = prefs.getString("dev_key", "cora_esp32_01_secret_key_2026_abcdef");
+  String sAiPath     = prefs.getString("ai_path", "/api/esp32/tft-summary");
+  String sBanner     = prefs.getString("banner", "BSIT NT 3101");
+  maxPumpRuntimeMs   = prefs.getULong("pump_cap", 8000UL);
+  tankLowWarnCm      = prefs.getFloat("tank_warn", 15.0f);
   prefs.end();
 
-  strncpy(localServerHost, sLocalIp.c_str(), sizeof(localServerHost) - 1);
-  strncpy(localReverbKey,  sLocalKey.c_str(), sizeof(localReverbKey) - 1);
-  strncpy(cloudAppHost,    sCloudApp.c_str(), sizeof(cloudAppHost) - 1);
-  strncpy(cloudReverbHost, sCloudWs.c_str(),  sizeof(cloudReverbHost) - 1);
-  strncpy(cloudReverbKey,  sCloudKey.c_str(), sizeof(cloudReverbKey) - 1);
+  strncpy(localServerHost, sLocalIp.c_str(),   sizeof(localServerHost) - 1);
+  strncpy(localReverbKey,  sLocalKey.c_str(),  sizeof(localReverbKey) - 1);
+  strncpy(cloudAppHost,    sCloudApp.c_str(),  sizeof(cloudAppHost) - 1);
+  strncpy(cloudReverbHost, sCloudWs.c_str(),   sizeof(cloudReverbHost) - 1);
+  strncpy(cloudReverbKey,  sCloudKey.c_str(),  sizeof(cloudReverbKey) - 1);
+  strncpy(deviceId,        sDevId.c_str(),     sizeof(deviceId) - 1);
+  strncpy(deviceApiKey,    sDevApiKey.c_str(), sizeof(deviceApiKey) - 1);
+  strncpy(aiSummaryPath,   sAiPath.c_str(),    sizeof(aiSummaryPath) - 1);
+  strncpy(lcdFooterBanner, sBanner.c_str(),    sizeof(lcdFooterBanner) - 1);
 
   char modeBuf[12];
-  snprintf(modeBuf, sizeof(modeBuf), "%s", useCloudMode ? "online" : "local");
+  char pumpCapBuf[12];
+  char tankWarnBuf[12];
+  snprintf(modeBuf,     sizeof(modeBuf),     "%s", useCloudMode ? "online" : "local");
+  snprintf(pumpCapBuf,  sizeof(pumpCapBuf),  "%lu", maxPumpRuntimeMs);
+  snprintf(tankWarnBuf, sizeof(tankWarnBuf), "%.1f", tankLowWarnCm);
 
   WiFiManager wm;
   wm.setConfigPortalTimeout(180);
   wm.setAPCallback(onPortalEntered);
 
+  // Fillable Portal Parameters (Editable at http://192.168.4.1)
   WiFiManagerParameter p_mode("net_mode", "Mode (local or online)", modeBuf, 10);
   WiFiManagerParameter p_local_ip("local_ip", "Local Laptop IP", localServerHost, 47);
   WiFiManagerParameter p_local_key("local_key", "Local Reverb Key", localReverbKey, 47);
   WiFiManagerParameter p_cloud_app("cloud_app", "Cloud App Domain (no https://)", cloudAppHost, 79);
   WiFiManagerParameter p_cloud_ws("cloud_ws", "Cloud Reverb Host (no wss://)", cloudReverbHost, 79);
   WiFiManagerParameter p_cloud_key("cloud_key", "Cloud Reverb App Key", cloudReverbKey, 47);
+  WiFiManagerParameter p_dev_id("dev_id", "Device ID (e.g. esp32-01)", deviceId, 31);
+  WiFiManagerParameter p_dev_key("dev_key", "Device API Key (X-API-Key)", deviceApiKey, 63);
+  WiFiManagerParameter p_ai_path("ai_path", "AI Summary Endpoint Path", aiSummaryPath, 63);
+  WiFiManagerParameter p_pump_cap("pump_cap", "Max Pump Runtime (ms)", pumpCapBuf, 10);
+  WiFiManagerParameter p_tank_warn("tank_warn", "Tank Low Cutoff (cm)", tankWarnBuf, 10);
+  WiFiManagerParameter p_banner("banner", "LCD Footer Text (20 chars)", lcdFooterBanner, 20);
 
   wm.addParameter(&p_mode);
   wm.addParameter(&p_local_ip);
@@ -889,6 +1017,12 @@ void initWifiAndReverb() {
   wm.addParameter(&p_cloud_app);
   wm.addParameter(&p_cloud_ws);
   wm.addParameter(&p_cloud_key);
+  wm.addParameter(&p_dev_id);
+  wm.addParameter(&p_dev_key);
+  wm.addParameter(&p_ai_path);
+  wm.addParameter(&p_pump_cap);
+  wm.addParameter(&p_tank_warn);
+  wm.addParameter(&p_banner);
 
   if (lcdReady) {
     lcdPrintRow(0, "WiFi Setup Portal   ");
@@ -897,7 +1031,6 @@ void initWifiAndReverb() {
     lcdPrintRow(3, "Open 192.168.4.1    ");
   }
 
-  // Password-protected AP broadcast (WPA2)
   if (!wm.autoConnect(AP_PORTAL_SSID, AP_PORTAL_PASS)) {
     Serial.println("[WIFI] Portal timeout on boot (hardware runs offline).");
   } else {
@@ -908,6 +1041,20 @@ void initWifiAndReverb() {
     strncpy(cloudAppHost,    p_cloud_app.getValue(), sizeof(cloudAppHost) - 1);
     strncpy(cloudReverbHost, p_cloud_ws.getValue(),  sizeof(cloudReverbHost) - 1);
     strncpy(cloudReverbKey,  p_cloud_key.getValue(), sizeof(cloudReverbKey) - 1);
+    strncpy(deviceId,        p_dev_id.getValue(),    sizeof(deviceId) - 1);
+    strncpy(deviceApiKey,    p_dev_key.getValue(),   sizeof(deviceApiKey) - 1);
+    strncpy(aiSummaryPath,   p_ai_path.getValue(),   sizeof(aiSummaryPath) - 1);
+    strncpy(lcdFooterBanner, p_banner.getValue(),    sizeof(lcdFooterBanner) - 1);
+
+    long parsedPump = atol(p_pump_cap.getValue());
+    if (parsedPump >= 1000L && parsedPump <= 60000L) {
+      maxPumpRuntimeMs = (unsigned long)parsedPump;
+    }
+
+    float parsedTank = atof(p_tank_warn.getValue());
+    if (parsedTank >= 2.0f && parsedTank <= 200.0f) {
+      tankLowWarnCm = parsedTank;
+    }
 
     prefs.begin("cora", false);
     prefs.putBool("cloud_mode", useCloudMode);
@@ -916,6 +1063,12 @@ void initWifiAndReverb() {
     prefs.putString("cloud_app", cloudAppHost);
     prefs.putString("cloud_ws", cloudReverbHost);
     prefs.putString("cloud_key", cloudReverbKey);
+    prefs.putString("dev_id", deviceId);
+    prefs.putString("dev_key", deviceApiKey);
+    prefs.putString("ai_path", aiSummaryPath);
+    prefs.putString("banner", lcdFooterBanner);
+    prefs.putULong("pump_cap", maxPumpRuntimeMs);
+    prefs.putFloat("tank_warn", tankLowWarnCm);
     prefs.end();
 
     Serial.printf("[WIFI] Connected! ESP32 IP: %s\n", WiFi.localIP().toString().c_str());
@@ -1003,12 +1156,12 @@ void runBootSelfCheck() {
 
   if (allFine) {
     Serial.println("[BOOT CHECK] ALL 10 SUBSYSTEMS OK -> Blinking R3:Grow Lights twice.");
-    setRgbColor(0, RGB_LEVEL, 0); // Green flash on boot OK
+    setRgbColor(0, RGB_LEVEL, 0);
     if (lcdReady) {
       lcdPrintRow(0, "Project Cora        ");
       lcdPrintRow(1, "BOOT CHECK: ALL OK! ");
       lcdPrintRow(2, "All 10 Systems Ready");
-      lcdPrintRow(3, "BSIT NT 3101        ");
+      lcdPrintRow(3, lcdFooterBanner);
     }
 
     for (uint8_t b = 0; b < 2; b++) {
@@ -1020,7 +1173,7 @@ void runBootSelfCheck() {
     delay(600);
   } else {
     Serial.println("[BOOT CHECK] ISSUE(S) DETECTED:");
-    setRgbColor(RGB_LEVEL, RGB_LEVEL / 2, 0); // Amber warning on boot issue
+    setRgbColor(RGB_LEVEL, RGB_LEVEL / 2, 0);
     if (!dhtOk)   Serial.println("  - DHT22 (GPIO 4): NaN / No response");
     if (!bhOk)    Serial.println("  - BH1750 (0x23): Not found on I2C");
     if (!rtcOk)   Serial.println("  - DS3231 RTC (0x68): Missing or battery lost power");
@@ -1057,8 +1210,12 @@ void runBootSelfCheck() {
 void enforceSafetyWatchdogs() {
   unsigned long nowMs = millis();
 
-  if (relayState[0] && (nowMs - relayStartMs[0] >= MAX_PUMP_RUNTIME_MS)) {
-    setRelay(0, false, "SAFETY CAP: 8.0s MAX PUMP");
+  if (relayState[0]) {
+    if (nowMs - relayStartMs[0] >= maxPumpRuntimeMs) {
+      setRelay(0, false, "SAFETY CAP: MAX PUMP");
+    } else if (isTankLowBlocked()) {
+      setRelay(0, false, "SAFETY CUTOFF: TANK LOW");
+    }
   }
 
   if (relayState[3] && (nowMs - relayStartMs[3] >= MAX_HUMID_RUNTIME_MS)) {
@@ -1078,7 +1235,7 @@ void runAutomation() {
   }
 
   bool cooldownDone = (lastPumpOffMs == 0) || (nowMs - lastPumpOffMs >= PUMP_COOLDOWN_MS);
-  if (!relayState[0] && cooldownDone && sensors.soilPct < SOIL_DRY_TRIGGER_PCT) {
+  if (!relayState[0] && cooldownDone && !isTankLowBlocked() && sensors.soilPct < SOIL_DRY_TRIGGER_PCT) {
     setRelay(0, true, "AUTO: SOIL DRY (<35%)");
   } else if (relayState[0] && sensors.soilPct >= SOIL_WET_STOP_PCT) {
     setRelay(0, false, "AUTO: SOIL TARGET (>=55%)");
@@ -1127,7 +1284,7 @@ void runAutomation() {
 }
 
 // ============================================================================
-// 9. HARDWARE E-STOP (NO), RTOS BUTTON EVENT DISPATCHER, SERIAL & 4-PAGE LCD
+// 9. HARDWARE E-STOP (NO), RTOS BUTTON EVENT DISPATCHER, SERIAL & 5-PAGE LCD
 // ============================================================================
 void checkEmergencyStop() {
   static unsigned long estopTrigStartMs = 0;
@@ -1206,9 +1363,9 @@ void processButtonEvents() {
 
   if (btn42PageEvent) {
     btn42PageEvent = false;
-    lcdPage = (lcdPage % 4) + 1;
+    lcdPage = (lcdPage % TOTAL_LCD_PAGES) + 1;
     updateLcd();
-    Serial.printf("[LCD ] GPIO42 Short Press -> Page [%u/4]\n", lcdPage);
+    Serial.printf("[LCD ] GPIO42 Short Press -> Page [%u/%u]\n", lcdPage, TOTAL_LCD_PAGES);
   }
 
   for (uint8_t i = 0; i < 4; i++) {
@@ -1237,24 +1394,25 @@ void processButtonEvents() {
 
 void printSerialMenu() {
   Serial.println("\n========================================================");
-  Serial.println("  Project C.O.R.A. — Dual-Mode Controller (v18.1)");
-  Serial.printf ("  Active Target: %s | AP Pass: %s\n",
+  Serial.println("  Project C.O.R.A. — Dual-Mode + AI Controller (v18.2)");
+  Serial.printf ("  Active Target: %s | Device: %s | AP Pass: %s\n",
                  useCloudMode ? "ONLINE (Laravel Cloud)" : "LOCAL (LAN)",
-                 AP_PORTAL_PASS);
+                 deviceId, AP_PORTAL_PASS);
   Serial.println("========================================================");
   Serial.println("  [C] Toggle LOCAL (LAN) <-> ONLINE (Laravel Cloud) Mode");
   Serial.println("  [M] Toggle MANUAL / AUTO mode");
-  Serial.println("  [P] Next LCD Page (1 -> 2 -> 3 -> 4 -> 1)");
-  Serial.println("  [1] Toggle R1: Water Pump (8.0s hard cap)");
-  Serial.println("  [2] Toggle R4: Humidifier (3.0m hard cap)");
-  Serial.println("  [3] Toggle R2: Exhaust Fans (Fans only in MANUAL)");
+  Serial.println("  [P] Next LCD Page (1 -> 2 -> 3 -> 4 -> 5[AI] -> 1)");
+  Serial.println("  [A] Sync C.O.R.A. AI Summary Now");
+  Serial.println("  [1] Toggle R1: Water Pump");
+  Serial.println("  [2] Toggle R4: Humidifier");
+  Serial.println("  [3] Toggle R2: Exhaust Fans");
   Serial.println("  [4] Toggle R3: Grow Lights");
-  Serial.println("  [5] Toggle Shade Mesh Servo (12.5s close / 11.5s open)");
+  Serial.println("  [5] Toggle Shade Mesh Servo");
   Serial.println("  [T HH:MM:SS] Set RTC time in 24h (e.g. T 14:30:00)");
   Serial.println("  [D YYYY-MM-DD] Set RTC date (e.g. D 2026-12-06)");
   Serial.println("  [0] Trigger Software E-Stop");
   Serial.println("  [R] Reset / Clear E-Stop Latch");
-  Serial.println("  [W] Reset Wi-Fi & Server Settings (Reopen Setup Portal)");
+  Serial.println("  [W] Reset Wi-Fi & Portal Settings (Reopen 192.168.4.1)");
   Serial.println("========================================================\n");
 }
 
@@ -1264,6 +1422,10 @@ void pollSerialCommands() {
   if (cmd == '\n' || cmd == '\r' || cmd == ' ') return;
 
   switch (cmd) {
+    case 'a':
+    case 'A':
+      pollAiSummaryFromLaravel();
+      break;
     case 'c':
     case 'C':
       toggleNetworkMode();
@@ -1315,9 +1477,9 @@ void pollSerialCommands() {
       break;
     case 'p':
     case 'P':
-      lcdPage = (lcdPage % 4) + 1;
+      lcdPage = (lcdPage % TOTAL_LCD_PAGES) + 1;
       updateLcd();
-      Serial.printf("[SERIAL] LCD Page -> [%u/4]\n", lcdPage);
+      Serial.printf("[SERIAL] LCD Page -> [%u/%u]\n", lcdPage, TOTAL_LCD_PAGES);
       break;
     case '1':
       manualMode = true;
@@ -1389,7 +1551,7 @@ bool hasSensorWarning() {
   if (!isnan(sensors.humidityPct) && sensors.humidityPct < HUMID_LOW_ON_PCT) return true;
   if (!isnan(sensors.soilPct) && sensors.soilPct < SOIL_DRY_TRIGGER_PCT) return true;
   if ((nowMs >= MQ135_WARMUP_LOCKOUT_MS && sensors.mq135Volts >= MQ135_FAN_ON_V) || mq135FanOverride) return true;
-  if (!isnan(sensors.waterDistCm) && sensors.waterDistCm > TANK_LOW_WARN_CM) return true;
+  if (isTankLowBlocked()) return true;
   if (isnan(sensors.tempC) || isnan(sensors.humidityPct) || !sensors.bh1750Valid || !sensors.rtcValid) return true;
   return false;
 }
@@ -1421,7 +1583,7 @@ void getPage1StatusLine(char* outBuf, size_t bufLen) {
     snprintf(outBuf, bufLen, "WARN: ERR 004 DRY SL");
   } else if ((nowMs >= MQ135_WARMUP_LOCKOUT_MS && sensors.mq135Volts >= MQ135_FAN_ON_V) || mq135FanOverride) {
     snprintf(outBuf, bufLen, "WARN: ERR 005 AIR MQ");
-  } else if (!isnan(sensors.waterDistCm) && sensors.waterDistCm > TANK_LOW_WARN_CM) {
+  } else if (isTankLowBlocked()) {
     snprintf(outBuf, bufLen, "WARN: ERR 006 LOW H2");
   } else if (isnan(sensors.tempC) || isnan(sensors.humidityPct) || !sensors.bh1750Valid || !sensors.rtcValid) {
     snprintf(outBuf, bufLen, "WARN: ERR 007 SENSOR");
@@ -1435,7 +1597,7 @@ void updateLcd() {
   char line[22];
 
   if (lcdPage == 1) {
-    snprintf(line, sizeof(line), "Project Cora %s1/4",
+    snprintf(line, sizeof(line), "Project Cora %s1/5",
              useCloudMode ? "[CLD]" : "[LOC]");
     lcdPrintRow(0, line);
 
@@ -1450,10 +1612,10 @@ void updateLcd() {
     getPage1StatusLine(line, sizeof(line));
     lcdPrintRow(2, line);
 
-    lcdPrintRow(3, "BSIT NT 3101        ");
+    lcdPrintRow(3, lcdFooterBanner);
 
   } else if (lcdPage == 2) {
-    snprintf(line, sizeof(line), "CLIMATE [%s] [2/4]",
+    snprintf(line, sizeof(line), "CLIMATE [%s] [2/5]",
              estopLatched ? "STOP" : (manualMode ? "MAN " : "AUTO"));
     lcdPrintRow(0, line);
 
@@ -1475,7 +1637,7 @@ void updateLcd() {
     lcdPrintRow(3, line);
 
   } else if (lcdPage == 3) {
-    lcdPrintRow(0, "SOIL/H2O/AIR   [3/4]");
+    lcdPrintRow(0, "SOIL/H2O/AIR   [3/5]");
 
     snprintf(line, sizeof(line), "Soil: %2.0f%% (ADC:%4d)",
              isnan(sensors.soilPct) ? 0.0f : sensors.soilPct,
@@ -1497,8 +1659,8 @@ void updateLcd() {
     }
     lcdPrintRow(3, line);
 
-  } else {
-    lcdPrintRow(0, "ACTUATOR/SAFE  [4/4]");
+  } else if (lcdPage == 4) {
+    lcdPrintRow(0, "ACTUATOR/SAFE  [4/5]");
 
     snprintf(line, sizeof(line), "Pump:%-3s   Fans:%-3s ",
              relayState[0] ? "ON" : "OFF",
@@ -1517,6 +1679,19 @@ void updateLcd() {
              mTxt,
              estopLatched ? "TRIP" : "OK  ");
     lcdPrintRow(3, line);
+
+  } else {
+    // Page 5/5: C.O.R.A. AI Summary
+    lcdPrintRow(0, "C.O.R.A. AI    [5/5]");
+
+    if (coraAi.envScore >= 0) {
+      snprintf(line, sizeof(line), "Score:%3d%% %-9s", coraAi.envScore, coraAi.status);
+    } else {
+      snprintf(line, sizeof(line), "Score: --%% %-9s", coraAi.status);
+    }
+    lcdPrintRow(1, line);
+    lcdPrintRow(2, coraAi.line1);
+    lcdPrintRow(3, coraAi.line2);
   }
 }
 
@@ -1525,11 +1700,11 @@ void updateLcd() {
 // ============================================================================
 void setup() {
   initRelaysSafeState();
-  setRgbColor(0, 0, RGB_LEVEL); // Blue while booting
+  setRgbColor(0, 0, RGB_LEVEL);
 
   Serial.begin(115200);
   delay(500);
-  Serial.println("\n=== Project C.O.R.A. Dual-Mode Controller v18.1 Booting ===");
+  Serial.println("\n=== Project C.O.R.A. Dual-Mode + AI Controller v18.2 Booting ===");
 
   gpio_reset_pin(GPIO_NUM_39);
   gpio_reset_pin(GPIO_NUM_40);
@@ -1589,6 +1764,7 @@ void setup() {
   printSerialMenu();
 
   initWifiAndReverb();
+  pollAiSummaryFromLaravel();
 }
 
 void loop() {
@@ -1603,6 +1779,11 @@ void loop() {
     lastPollMs = nowMs;
     pollAndAckCommands();
     processButtonEvents();
+  }
+
+  if (nowMs - lastAiPollMs >= AI_SUMMARY_POLL_MS) {
+    lastAiPollMs = nowMs;
+    pollAiSummaryFromLaravel();
   }
 
   if (stateDirty) {
@@ -1633,7 +1814,7 @@ void loop() {
     char time12[10] = "--:--";
     if (sensors.rtcValid) formatTime12Hour(sensors.now, time12, sizeof(time12));
 
-    Serial.printf("[STAT][%s][P%u][%s][%s][WS:%d] T:%.1fC H:%.0f%% Soil:%d(%.0f%%) Lx:%.0f W:%.1fcm Gas:%d(%.2fV)%s | P:%d F:%d L:%d H:%d M:%d\n",
+    Serial.printf("[STAT][%s][P%u][%s][%s][WS:%d] T:%.1fC H:%.0f%% Soil:%d(%.0f%%) Lx:%.0f W:%.1fcm Gas:%d(%.2fV)%s | P:%d F:%d L:%d H:%d M:%d | AI:%d%%\n",
                   useCloudMode ? "CLD" : "LOC",
                   lcdPage,
                   manualMode ? "MAN " : "AUTO",
@@ -1645,7 +1826,7 @@ void loop() {
                   sensors.mq135Raw, sensors.mq135Volts,
                   mq135FanOverride ? "(AIR-OVRD)" : "",
                   relayState[0], relayState[1], relayState[2], relayState[3],
-                  (int)meshState);
+                  (int)meshState, coraAi.envScore);
   }
 
   if (nowMs - lastTelemetryMs >= TELEMETRY_INTERVAL_MS) {

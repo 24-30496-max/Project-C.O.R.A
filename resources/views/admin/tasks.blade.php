@@ -12,7 +12,27 @@
         <h1>Tasks</h1>
         <p>Manage and assign tasks to farm staff.</p>
     </div>
+    <div class="cluster">
+        <button type="button"
+                class="btn btn-primary"
+                data-task-suggest-btn
+                data-suggest-url="{{ route('dashboard.tasks.suggest') }}"
+                data-store-url="{{ route('admin.tasks.store') }}">
+            Suggest Maintenance Tasks
+        </button>
+    </div>
 </div>
+
+<section class="ai-assist-panel mt-2" data-task-suggestions hidden aria-live="polite">
+    <div class="ai-assist-head">
+        <div>
+            <h2>AI-Suggested Maintenance Tasks</h2>
+            <p class="small muted" data-task-suggest-status>Analyzing live sensor readings, alerts, and equipment logs...</p>
+        </div>
+        <button type="button" class="btn btn-sm" data-task-suggest-close aria-label="Close suggestions">Dismiss</button>
+    </div>
+    <div class="ai-suggest-grid" data-task-suggest-list></div>
+</section>
 
 <div class="form-card mt-2">
     <h2>Assign new task</h2>
@@ -83,39 +103,36 @@
 
 <section class="tasks-section" data-task-section="active">
     <div class="tasks-section-head">
-        <h2>Active Tasks ({{ $activeTasks->count() }})</h2>
+        <h2>Active Tasks (<span data-active-tasks-count>{{ $activeTasks->count() }}</span>)</h2>
     </div>
-    @if ($activeTasks->isEmpty())
-        <p class="empty">No active or pending tasks right now.</p>
-    @else
-        <div class="table-wrap"><table class="data">
-            <thead><tr><th>Task</th><th>Priority</th><th>Assignee</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-            @foreach ($activeTasks as $t)
-                <tr>
-                    <td>
-                        <strong>{{ $t->title }}</strong>
-                        @if ($t->description)<div class="small muted">{{ $t->description }}</div>@endif
-                    </td>
-                    <td>
-                        <span class="chip @if ($t->priority === 'urgent') chip-bad @elseif ($t->priority === 'high') chip-warn @else chip-mute @endif">
-                            {{ ucfirst($t->priority) }}
-                        </span>
-                    </td>
-                    <td>{{ $t->assignee?->name ?? '–' }}</td>
-                    <td>
-                        <span class="chip {{ $t->status === 'checked' ? 'chip' : 'chip-warn' }}">
-                            {{ ucfirst($t->status) }}
-                        </span>
-                    </td>
-                    <td class="text-right">
-                        <form method="post" action="{{ route('admin.tasks.destroy', $t) }}">@csrf @method('DELETE')<button class="btn btn-sm btn-danger" type="submit">Delete</button></form>
-                    </td>
-                </tr>
-            @endforeach
-            </tbody>
-        </table></div>
-    @endif
+    <p class="empty" data-active-tasks-empty @if($activeTasks->isNotEmpty()) hidden @endif>No active or pending tasks right now.</p>
+    <div class="table-wrap" data-active-tasks-wrap @if($activeTasks->isEmpty()) hidden @endif><table class="data">
+        <thead><tr><th>Task</th><th>Priority</th><th>Assignee</th><th>Status</th><th></th></tr></thead>
+        <tbody data-active-tasks-tbody>
+        @foreach ($activeTasks as $t)
+            <tr>
+                <td>
+                    <strong>{{ $t->title }}</strong>
+                    @if ($t->description)<div class="small muted">{{ $t->description }}</div>@endif
+                </td>
+                <td>
+                    <span class="chip @if ($t->priority === 'urgent') chip-bad @elseif ($t->priority === 'high') chip-warn @else chip-mute @endif">
+                        {{ ucfirst($t->priority) }}
+                    </span>
+                </td>
+                <td>{{ $t->assignee?->name ?? '–' }}</td>
+                <td>
+                    <span class="chip {{ $t->status === 'checked' ? 'chip' : 'chip-warn' }}">
+                        {{ ucfirst($t->status) }}
+                    </span>
+                </td>
+                <td class="text-right">
+                    <form method="post" action="{{ route('admin.tasks.destroy', $t) }}">@csrf @method('DELETE')<button class="btn btn-sm btn-danger" type="submit">Delete</button></form>
+                </td>
+            </tr>
+        @endforeach
+        </tbody>
+    </table></div>
 </section>
 
 <section class="tasks-section tasks-completed-muted" data-task-section="completed">

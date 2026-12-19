@@ -12,7 +12,7 @@
         $v = (float) $m['value'];
         if ($m['key'] === 'temperature_c' && $f) { $v = $v * 9 / 5 + 32; }
         if ($m['key'] === 'light_lux') { return $v >= 1000 ? number_format($v / 1000, 1).'k' : (string) round($v); }
-        if (in_array($m['key'], ['water_distance_cm', 'temperature_c', 'humidity_pct'], true)) { return number_format($v, 1); }
+        if (in_array($m['key'], ['water_distance_cm', 'temperature_c', 'humidity_pct', 'soil_moisture', 'soil_raw', 'gas_raw'], true)) { return number_format($v, 1); }
         return (string) round($v);
     };
     $unitOf = fn (array $m) => $m['key'] === 'temperature_c' ? ($f ? '°F' : '°C') : ($m['unit'] ?? '');

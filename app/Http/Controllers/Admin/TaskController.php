@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\CoraAssistantService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -18,6 +20,18 @@ class TaskController extends Controller
         ]);
     }
 
+    public function suggest(CoraAssistantService $assistant): JsonResponse
+    {
+        $result = $assistant->suggestMaintenanceTasks();
+
+        return response()->json([
+            'ok' => true,
+            'tasks' => $result['tasks'],
+            'source' => $result['source'],
+            'note' => $result['note'],
+        ]);
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -27,7 +41,24 @@ class TaskController extends Controller
             'assigned_to' => 'required|exists:users,id',
         ]);
 
-        Task::create($data + ['assigned_by' => $request->user()->id]);
+        $task = Task::create($data + ['assigned_by' => $request->user()->id]);
+        $task->load(['assignee', 'assigner']);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'task' => [
+                    'id' => $task->id,
+                    'title' => $task->title,
+                    'description' => $task->description,
+                    'priority' => $task->priority,
+                    'status' => $task->status ?? 'pending',
+                    'assignee_name' => $task->assignee?->name ?? '–',
+                    'delete_url' => route('admin.tasks.destroy', $task),
+                ],
+            ], 201);
+        }
+
         return back()->with('status', 'Task assigned.');
     }
 

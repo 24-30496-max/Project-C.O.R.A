@@ -23,9 +23,10 @@ class AppServiceProvider extends ServiceProvider
         Paginator::defaultSimpleView('pagination.leaf');
 
         // Role-based access control.
-        // use-dashboard: approved Farm Staff or Owner/Admin.  administer: approved Owner/Admin only.
+        // use-dashboard: approved Farm Staff or Owner/Admin.  administer: approved Owner/Admin only.  super-admin: super_admin only.
         Gate::define('use-dashboard', fn (User $user) => $user->canUseDashboard());
         Gate::define('administer', fn (User $user) => $user->canUseDashboard() && $user->isOwner());
+        Gate::define('super-admin', fn (User $user) => $user->canUseDashboard() && $user->isSuperAdmin());
 
         // Rate limits (protection against abuse and brute force).
         RateLimiter::for('device', function (Request $request) {

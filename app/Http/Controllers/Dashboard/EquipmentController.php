@@ -30,38 +30,65 @@ class EquipmentController extends Controller
         ]);
     }
 
-    public function toggle(Request $request, Equipment $equipment): RedirectResponse
+    public function toggle(Request $request, Equipment $equipment)
     {
         $request->validate(['on' => ['required', 'boolean']]);
 
         try {
             $this->service->request($request->user(), $equipment, $request->boolean('on'));
         } catch (CommandRejected $e) {
-            return back()->with('error', $e->getMessage());
+            return response()->json(['error' => $e->getMessage()], 422);
         }
 
-        return back()->with('status', 'Command sent. It reaches the controller on its next check-in, usually within seconds.');
+        return response()->json([
+            'ok' => true,
+            'snapshot' => $this->data->snapshot(),
+        ]);
     }
 
-    public function emergencyStop(Request $request): RedirectResponse
+    public function emergencyStop(Request $request)
     {
         try {
             $this->service->emergencyStop($request->user());
         } catch (CommandRejected $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['error' => $e->getMessage()], 422);
+            }
+
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('status', 'Emergency stop sent. Pump, fans, humidifier and lights stop and the mesh cover closes.');
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Emergency stop sent. All actuators are being halted.',
+            ]);
+        }
+
+        return redirect()->route('dashboard.equipment')
+            ->with('status', 'Emergency stop sent. All actuators are being halted.');
     }
 
-    public function emergencyRelease(Request $request): RedirectResponse
+    public function emergencyRelease(Request $request)
     {
         try {
             $this->service->emergencyRelease($request->user());
         } catch (CommandRejected $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['error' => $e->getMessage()], 422);
+            }
+
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('status', 'Unlock sent. Normal operation resumes once the controller confirms.');
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Unlock sent. Normal operation resumes once the controller confirms.',
+            ]);
+        }
+
+        return redirect()->route('dashboard.equipment')
+            ->with('status', 'Unlock sent. Normal operation resumes once the controller confirms.');
     }
 }

@@ -138,9 +138,9 @@ return [
     'scales' => [
         'temperature_c' => ['min' => 0, 'max' => 45, 'log' => false],
         'humidity_pct' => ['min' => 0, 'max' => 100, 'log' => false],
-        'soil_raw' => ['min' => 0, 'max' => 4095, 'log' => false],
+        'soil_moisture' => ['min' => 0, 'max' => 100, 'log' => false],
         'light_lux' => ['min' => 0, 'max' => 50000, 'log' => true],
         'water_distance_cm' => ['min' => 0, 'max' => 40, 'log' => false],
-        'gas_raw' => ['min' => 0, 'max' => 4095, 'log' => false],
+        'gas_raw' => ['min' => 0, 'max' => 100, 'log' => false],
     ],
 ];

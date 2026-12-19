@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Article;
 use App\Services\ContentCache;
+use App\Services\CoraAssistantService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -96,6 +98,24 @@ class ArticleController extends Controller
         ActivityLog::record('article.delete', "Deleted article: {$article->title}");
 
         return redirect()->route('admin.articles.index')->with('status', 'Article deleted.');
+    }
+
+    public function draftFieldNote(Request $request, CoraAssistantService $assistant): JsonResponse
+    {
+        $validated = $request->validate([
+            'topic' => ['nullable', 'string', 'max:120'],
+            'date_range' => ['nullable', 'in:24h,7d,14d,30d'],
+        ]);
+
+        $draft = $assistant->draftFieldNote(
+            $validated['topic'] ?? null,
+            $validated['date_range'] ?? '7d'
+        );
+
+        return response()->json([
+            'ok' => true,
+            'draft' => $draft,
+        ]);
     }
 
     private function validated(Request $request): array

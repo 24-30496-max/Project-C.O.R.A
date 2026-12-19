@@ -84,17 +84,39 @@
 
   // Optimistic equipment command feedback.
   document.querySelectorAll('[data-actuator-form]').forEach(function (form) {
+    if (form.closest('#live')) { return; }
+    var toggle = form.querySelector('input[type="checkbox"][data-actuator-button]');
+    if (toggle) {
+      toggle.addEventListener('change', function () {
+        if (typeof form.requestSubmit === 'function') {
+          form.requestSubmit();
+        } else {
+          form.submit();
+        }
+      });
+    }
     form.addEventListener('submit', function () {
       var button = form.querySelector('[data-actuator-button]');
       var card = form.closest('[data-actuator]');
       var pending = card && card.querySelector('[data-pending]');
       if (button) {
         button.disabled = true;
-        button.dataset.previousLabel = button.textContent;
-        button.textContent = 'Turning on...';
-        if (form.querySelector('input[name="on"]')?.value === '0') { button.textContent = 'Turning off...'; }
+        if (button.tagName !== 'INPUT') {
+          button.dataset.previousLabel = button.textContent;
+          button.textContent = 'Turning on...';
+          if (form.querySelector('input[name="on"]')?.value === '0') { button.textContent = 'Turning off...'; }
+        }
       }
-      if (pending) { pending.hidden = false; pending.textContent = 'Sending command to controller...'; }
+      if (pending) {
+        pending.hidden = false;
+        if (pending.hasAttribute('data-sync-pill')) {
+          pending.classList.remove('chip-ok');
+          pending.classList.add('chip-warn');
+          pending.textContent = 'Pending ESP32 Sync...';
+        } else {
+          pending.textContent = 'Sending command to controller...';
+        }
+      }
     });
   });
 
@@ -161,6 +183,19 @@
     }
   };
   document.querySelectorAll('[data-flash]').forEach(initFlash);
+
+  // Password visibility toggle
+  document.querySelectorAll('.password-toggle-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = document.getElementById(btn.getAttribute('data-target'));
+      if (!input) return;
+      var type = input.getAttribute('type') === 'password' ? 'text' : 'password';
+      input.setAttribute('type', type);
+      btn.querySelector('svg').innerHTML = type === 'password' 
+        ? '<path d=\'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z\'/><circle cx=\'12\' cy=\'12\' r=\'3\'/>' 
+        : '<path d=\'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22\'/>';
+    });
+  });
 
   var showFlash = function (message, isError) {
     var host = document.getElementById('main') || document.querySelector('main') || document.body;
@@ -648,6 +683,35 @@
         rReply.href = 'mailto:' + (data.email || '') + '?subject=' + subject + '&body=' + body;
       }
 
+      var rTriageCat = inboxReader.querySelector('[data-triage-category]');
+      var rTriagePri = inboxReader.querySelector('[data-triage-priority]');
+      var rTriageBtn = inboxReader.querySelector('[data-inbox-triage-btn]');
+      var rTriageDraft = inboxReader.querySelector('[data-triage-draft]');
+      var rTriageStatus = inboxReader.querySelector('[data-triage-status]');
+      var rTriageCopy = inboxReader.querySelector('[data-triage-copy]');
+      var rTriageMailto = inboxReader.querySelector('[data-triage-mailto]');
+      if (rTriageCat) {
+        rTriageCat.textContent = data.triage_category || 'Support';
+        rTriageCat.className = 'chip ' + (data.triage_priority === 'urgent' ? 'chip-bad' : (data.triage_priority === 'high' ? 'chip-warn' : 'chip-mute'));
+      }
+      if (rTriagePri) {
+        var pri = data.triage_priority || 'normal';
+        rTriagePri.textContent = 'Priority: ' + pri.charAt(0).toUpperCase() + pri.slice(1);
+      }
+      if (rTriageBtn && data.triage_url) {
+        rTriageBtn.setAttribute('data-triage-url', data.triage_url);
+      }
+      if (rTriageDraft) {
+        rTriageDraft.value = '';
+        rTriageDraft.setAttribute('data-email', data.email || '');
+        rTriageDraft.setAttribute('data-subject', data.subject || '');
+      }
+      if (rTriageCopy) { rTriageCopy.disabled = true; }
+      if (rTriageStatus) { rTriageStatus.textContent = 'Generate a category classification and tailored reply draft for this message.'; }
+      if (rTriageMailto) {
+        rTriageMailto.href = 'mailto:' + (data.email || '') + '?subject=' + encodeURIComponent('Re: ' + (data.subject || ''));
+      }
+
       if (rForm && data.update_url) { rForm.action = data.update_url; }
       var isReplied = data.status === 'replied';
       if (rNextStatus) { rNextStatus.value = isReplied ? 'new' : 'replied'; }
@@ -726,5 +790,385 @@
     }
 
     syncNavButtons();
+  }
+
+  // Version 0.3 Smart Operations & Content Assistants
+  var metaCsrfEl = document.querySelector('meta[name="csrf-token"]');
+  var csrfToken = metaCsrfEl ? metaCsrfEl.getAttribute('content') : '';
+
+  // 1. AI-Suggested Staff Maintenance Tasks
+  var suggestBtn = document.querySelector('[data-task-suggest-btn]');
+  var suggestPanel = document.querySelector('[data-task-suggestions]');
+  if (suggestBtn && suggestPanel) {
+    var suggestStatus = suggestPanel.querySelector('[data-task-suggest-status]');
+    var suggestList = suggestPanel.querySelector('[data-task-suggest-list]');
+    var suggestClose = suggestPanel.querySelector('[data-task-suggest-close]');
+    var activeTbody = document.querySelector('[data-active-tasks-tbody]');
+    var activeWrap = document.querySelector('[data-active-tasks-wrap]');
+    var activeEmpty = document.querySelector('[data-active-tasks-empty]');
+    var activeCountEl = document.querySelector('[data-active-tasks-count]');
+    var assigneeSelect = document.getElementById('assigned_to');
+
+    if (suggestClose) {
+      suggestClose.addEventListener('click', function () { suggestPanel.hidden = true; });
+    }
+
+    var appendSavedTaskRow = function (task) {
+      if (!activeTbody) { return; }
+      if (activeEmpty) { activeEmpty.hidden = true; }
+      if (activeWrap) { activeWrap.hidden = false; }
+
+      var tr = document.createElement('tr');
+      var tdTask = document.createElement('td');
+      var strong = document.createElement('strong');
+      strong.textContent = task.title;
+      tdTask.appendChild(strong);
+      if (task.description) {
+        var desc = document.createElement('div');
+        desc.className = 'small muted';
+        desc.textContent = task.description;
+        tdTask.appendChild(desc);
+      }
+
+      var tdPri = document.createElement('td');
+      var priChip = document.createElement('span');
+      priChip.className = 'chip ' + (task.priority === 'high' ? 'chip-warn' : 'chip-mute');
+      priChip.textContent = task.priority.charAt(0).toUpperCase() + task.priority.slice(1);
+      tdPri.appendChild(priChip);
+
+      var tdAssignee = document.createElement('td');
+      tdAssignee.textContent = task.assignee_name || '–';
+
+      var tdStatus = document.createElement('td');
+      var stChip = document.createElement('span');
+      stChip.className = 'chip chip-warn';
+      stChip.textContent = (task.status || 'Pending').charAt(0).toUpperCase() + (task.status || 'pending').slice(1);
+      tdStatus.appendChild(stChip);
+
+      var tdAction = document.createElement('td');
+      tdAction.className = 'text-right';
+      var delForm = document.createElement('form');
+      delForm.method = 'post';
+      delForm.action = task.delete_url;
+      var tokInput = document.createElement('input');
+      tokInput.type = 'hidden';
+      tokInput.name = '_token';
+      tokInput.value = csrfToken;
+      var methInput = document.createElement('input');
+      methInput.type = 'hidden';
+      methInput.name = '_method';
+      methInput.value = 'DELETE';
+      var delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-sm btn-danger';
+      delBtn.type = 'submit';
+      delBtn.textContent = 'Delete';
+      delForm.appendChild(tokInput);
+      delForm.appendChild(methInput);
+      delForm.appendChild(delBtn);
+      tdAction.appendChild(delForm);
+
+      tr.appendChild(tdTask);
+      tr.appendChild(tdPri);
+      tr.appendChild(tdAssignee);
+      tr.appendChild(tdStatus);
+      tr.appendChild(tdAction);
+      activeTbody.insertBefore(tr, activeTbody.firstChild);
+
+      if (activeCountEl) {
+        activeCountEl.textContent = String((parseInt(activeCountEl.textContent, 10) || 0) + 1);
+      }
+    };
+
+    suggestBtn.addEventListener('click', function () {
+      var suggestUrl = suggestBtn.getAttribute('data-suggest-url');
+      var storeUrl = suggestBtn.getAttribute('data-store-url');
+      if (!suggestUrl) { return; }
+
+      suggestBtn.disabled = true;
+      suggestBtn.textContent = 'Suggesting...';
+      suggestPanel.hidden = false;
+      if (suggestStatus) { suggestStatus.textContent = 'Analyzing live sensor readings, alerts, and equipment logs...'; }
+      if (suggestList) { suggestList.innerHTML = ''; }
+
+      fetch(suggestUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-CSRF-TOKEN': csrfToken
+        },
+        body: JSON.stringify({})
+      })
+        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+        .then(function (result) {
+          if (!result.ok || !result.data.ok || !Array.isArray(result.data.tasks)) {
+            if (suggestStatus) { suggestStatus.textContent = (result.data && result.data.message) || 'Unable to generate task suggestions right now.'; }
+            return;
+          }
+
+          if (suggestStatus) {
+            suggestStatus.textContent = result.data.source === 'gemini'
+              ? 'Generated from live greenhouse telemetry, alerts, and equipment logs.'
+              : 'Generated via deterministic greenhouse rules (offline/fallback mode).';
+          }
+
+          result.data.tasks.forEach(function (item) {
+            var card = document.createElement('article');
+            card.className = 'ai-suggest-card';
+
+            var meta = document.createElement('div');
+            meta.className = 'cluster';
+            var priChip = document.createElement('span');
+            priChip.className = 'chip ' + (item.priority === 'high' ? 'chip-warn' : 'chip-mute');
+            priChip.textContent = (item.priority || 'normal').toUpperCase();
+            var catChip = document.createElement('span');
+            catChip.className = 'chip chip-mute';
+            catChip.textContent = item.category || 'Operations';
+            meta.appendChild(priChip);
+            meta.appendChild(catChip);
+
+            var title = document.createElement('h3');
+            title.className = 'ai-suggest-title';
+            title.textContent = item.title || 'Maintenance Task';
+
+            var reason = document.createElement('p');
+            reason.className = 'small muted';
+            reason.textContent = item.reason || '';
+
+            var actions = document.createElement('div');
+            actions.className = 'ai-suggest-actions';
+            var addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.className = 'btn btn-sm btn-primary';
+            addBtn.textContent = 'Add to Tasks';
+
+            addBtn.addEventListener('click', function () {
+              var assignedTo = assigneeSelect ? assigneeSelect.value : '';
+              if (!assignedTo || !storeUrl) {
+                if (suggestStatus) { suggestStatus.textContent = 'Please add at least one staff account before assigning tasks.'; }
+                return;
+              }
+              addBtn.disabled = true;
+              addBtn.textContent = 'Saving...';
+
+              fetch(storeUrl, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Accept': 'application/json',
+                  'X-CSRF-TOKEN': csrfToken
+                },
+                body: JSON.stringify({
+                  title: item.title,
+                  description: item.reason,
+                  priority: item.priority || 'normal',
+                  assigned_to: assignedTo
+                })
+              })
+                .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+                .then(function (saved) {
+                  if (saved.ok && saved.data.ok && saved.data.task) {
+                    appendSavedTaskRow(saved.data.task);
+                    addBtn.textContent = 'Added';
+                  } else {
+                    addBtn.disabled = false;
+                    addBtn.textContent = 'Add to Tasks';
+                    if (suggestStatus) { suggestStatus.textContent = (saved.data && saved.data.message) || 'Could not save task.'; }
+                  }
+                })
+                .catch(function () {
+                  addBtn.disabled = false;
+                  addBtn.textContent = 'Add to Tasks';
+                  if (suggestStatus) { suggestStatus.textContent = 'Network error saving task.'; }
+                });
+            });
+
+            actions.appendChild(addBtn);
+            card.appendChild(meta);
+            card.appendChild(title);
+            card.appendChild(reason);
+            card.appendChild(actions);
+            if (suggestList) { suggestList.appendChild(card); }
+          });
+        })
+        .catch(function () {
+          if (suggestStatus) { suggestStatus.textContent = 'Network error contacting task assistant.'; }
+        })
+        .finally(function () {
+          suggestBtn.disabled = false;
+          suggestBtn.textContent = 'Suggest Maintenance Tasks';
+        });
+    });
+  }
+
+  // 2. Contact Inbox Triage & Reply Draft
+  var triagePanel = document.querySelector('[data-triage-panel]');
+  if (triagePanel) {
+    var triageBtn = triagePanel.querySelector('[data-inbox-triage-btn]');
+    var triageStatus = triagePanel.querySelector('[data-triage-status]');
+    var triageDraft = triagePanel.querySelector('[data-triage-draft]');
+    var triageCopy = triagePanel.querySelector('[data-triage-copy]');
+    var triageMailto = triagePanel.querySelector('[data-triage-mailto]');
+    var triageCatBadge = document.querySelector('[data-triage-category]');
+    var triagePriBadge = document.querySelector('[data-triage-priority]');
+
+    var syncMailtoHref = function () {
+      if (!triageMailto || !triageDraft) { return; }
+      var email = triageDraft.getAttribute('data-email') || triageMailto.getAttribute('data-email') || '';
+      var subject = triageDraft.getAttribute('data-subject') || triageMailto.getAttribute('data-subject') || '';
+      if (!email) {
+        var rEmailLink = document.querySelector('[data-reader-email]');
+        var rSubjEl = document.querySelector('[data-reader-subject]');
+        email = rEmailLink ? rEmailLink.textContent.trim() : '';
+        subject = rSubjEl ? rSubjEl.textContent.trim() : '';
+      }
+      triageMailto.href = 'mailto:' + email + '?subject=' + encodeURIComponent('Re: ' + subject) + '&body=' + encodeURIComponent(triageDraft.value || '');
+    };
+
+    if (triageDraft) {
+      triageDraft.addEventListener('input', function () {
+        if (triageCopy) { triageCopy.disabled = triageDraft.value.trim() === ''; }
+        syncMailtoHref();
+      });
+    }
+
+    if (triageCopy && triageDraft) {
+      triageCopy.addEventListener('click', function () {
+        if (!triageDraft.value.trim() || !navigator.clipboard) { return; }
+        navigator.clipboard.writeText(triageDraft.value).then(function () {
+          triageCopy.textContent = 'Copied!';
+          setTimeout(function () { triageCopy.textContent = 'Copy Draft'; }, 1800);
+        }).catch(function () {});
+      });
+    }
+
+    if (triageBtn) {
+      triageBtn.addEventListener('click', function () {
+        var url = triageBtn.getAttribute('data-triage-url');
+        if (!url) { return; }
+
+        triageBtn.disabled = true;
+        triageBtn.textContent = 'Triaging...';
+        if (triageStatus) { triageStatus.textContent = 'Classifying message and drafting reply...'; }
+
+        fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': csrfToken
+          },
+          body: JSON.stringify({})
+        })
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+          .then(function (result) {
+            if (!result.ok || !result.data.ok) {
+              if (triageStatus) { triageStatus.textContent = (result.data && result.data.message) || 'Unable to triage message.'; }
+              return;
+            }
+            var d = result.data;
+            var badgeClass = d.priority === 'urgent' ? 'chip-bad' : (d.priority === 'high' ? 'chip-warn' : 'chip-mute');
+            if (triageCatBadge) {
+              triageCatBadge.textContent = d.category;
+              triageCatBadge.className = 'chip ' + badgeClass;
+            }
+            if (triagePriBadge) {
+              triagePriBadge.textContent = 'Priority: ' + d.priority.charAt(0).toUpperCase() + d.priority.slice(1);
+            }
+            var activeRowBadge = document.querySelector('.inbox-row.is-active [data-row-triage-badge]');
+            if (activeRowBadge) {
+              activeRowBadge.textContent = d.category;
+              activeRowBadge.className = 'chip ' + badgeClass;
+            }
+            if (triageDraft) {
+              triageDraft.value = d.reply_draft || '';
+              syncMailtoHref();
+            }
+            if (triageCopy) { triageCopy.disabled = !(d.reply_draft && d.reply_draft.trim()); }
+            if (triageStatus) { triageStatus.textContent = d.reason || 'Triage complete.'; }
+          })
+          .catch(function () {
+            if (triageStatus) { triageStatus.textContent = 'Network error contacting inbox assistant.'; }
+          })
+          .finally(function () {
+            triageBtn.disabled = false;
+            triageBtn.textContent = 'Triage & Draft Reply';
+          });
+      });
+    }
+  }
+
+  // 3. CMS Field-Note Drafting from Greenhouse Logs
+  var cmsDraftBar = document.querySelector('[data-cms-draft-bar]');
+  if (cmsDraftBar) {
+    var draftBtn = cmsDraftBar.querySelector('[data-draft-btn]');
+    var draftTopic = cmsDraftBar.querySelector('[data-draft-topic]');
+    var draftRange = cmsDraftBar.querySelector('[data-draft-range]');
+    var draftStatus = cmsDraftBar.querySelector('[data-draft-status]');
+
+    if (draftBtn) {
+      draftBtn.addEventListener('click', function () {
+        var url = draftBtn.getAttribute('data-draft-url');
+        if (!url) { return; }
+
+        draftBtn.disabled = true;
+        draftBtn.textContent = 'Drafting...';
+        if (draftStatus) {
+          draftStatus.hidden = false;
+          draftStatus.textContent = 'Summarizing sensor trends, alerts, and equipment activity...';
+        }
+
+        fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': csrfToken
+          },
+          body: JSON.stringify({
+            topic: draftTopic ? draftTopic.value.trim() : '',
+            date_range: draftRange ? draftRange.value : '7d'
+          })
+        })
+          .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+          .then(function (result) {
+            if (!result.ok || !result.data.ok || !result.data.draft) {
+              if (draftStatus) { draftStatus.textContent = (result.data && result.data.message) || 'Unable to generate field-note draft.'; }
+              return;
+            }
+            var draft = result.data.draft;
+            var titleField = document.getElementById('editor-title') || document.getElementById('title');
+            var catField = document.getElementById('editor-category') || document.getElementById('category');
+            var summaryField = document.getElementById('editor-summary') || document.getElementById('summary');
+            var bodyField = document.getElementById('editor-body') || document.getElementById('body');
+            var readField = document.getElementById('editor-reading-minutes') || document.getElementById('reading_minutes');
+
+            if (titleField && draft.title) { titleField.value = draft.title; }
+            if (summaryField && draft.summary) { summaryField.value = draft.summary; }
+            if (bodyField && draft.body) { bodyField.value = draft.body; }
+            if (readField && draft.reading_minutes) { readField.value = String(draft.reading_minutes); }
+            if (catField && draft.category) {
+              if (catField.tagName === 'SELECT') {
+                var matched = Array.prototype.some.call(catField.options, function (opt) { return opt.value === draft.category; });
+                if (matched) { catField.value = draft.category; }
+              } else {
+                catField.value = draft.category;
+              }
+            }
+            if (draftStatus) {
+              draftStatus.textContent = draft.source === 'gemini'
+                ? 'Draft populated from greenhouse logs using Gemini. Review and edit before saving.'
+                : 'Draft populated from greenhouse logs (fallback mode). Review and edit before saving.';
+            }
+          })
+          .catch(function () {
+            if (draftStatus) { draftStatus.textContent = 'Network error contacting field-note assistant.'; }
+          })
+          .finally(function () {
+            draftBtn.disabled = false;
+            draftBtn.textContent = 'Draft from Greenhouse Logs';
+          });
+      });
+    }
   }
 })();

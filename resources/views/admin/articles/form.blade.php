@@ -6,9 +6,27 @@
     <h1>{{ $article->exists ? 'Edit article' : 'Write an article' }}</h1>
     <p>Use Markdown for the body: <code>## Heading</code>, <code>**bold**</code>, <code>- list item</code>, <code>[link text](https://example.org)</code>. Raw HTML is removed for safety.</p>
 </div>
-<form class="form-card maxw-m" method="post" action="{{ $article->exists ? route('admin.articles.update', $article) : route('admin.articles.store') }}" enctype="multipart/form-data" novalidate>
+<form class="form-card maxw-m" method="post" action="{{ $article->exists ? route('admin.articles.update', $article) : route('admin.articles.store') }}" enctype="multipart/form-data" data-article-standalone-form novalidate>
     @csrf
     @if ($article->exists) @method('PUT') @endif
+    <div class="cms-ai-draft-bar mb-2" data-cms-draft-bar>
+        <div class="cms-ai-draft-controls">
+            <input type="text" class="cms-ai-topic-input" placeholder="Optional topic (e.g., Irrigation & Soil Moisture)" maxlength="120" data-draft-topic aria-label="Optional field-note topic">
+            <select class="cms-ai-range-select" data-draft-range aria-label="Log date range">
+                <option value="24h">Last 24 hours</option>
+                <option value="7d" selected>Last 7 days</option>
+                <option value="14d">Last 14 days</option>
+                <option value="30d">Last 30 days</option>
+            </select>
+            <button type="button"
+                    class="btn btn-sm btn-primary"
+                    data-draft-btn
+                    data-draft-url="{{ route('dashboard.cms.draft-field-note') }}">
+                Draft from Greenhouse Logs
+            </button>
+        </div>
+        <p class="small muted cms-ai-draft-status" data-draft-status hidden></p>
+    </div>
     @include('partials.field', ['name' => 'title', 'label' => 'Title', 'value' => old('title', $article->title), 'required' => true, 'max' => 200])
     @include('partials.field', ['name' => 'category', 'label' => 'Topic', 'value' => old('category', $article->category), 'required' => true, 'max' => 40, 'hint' => 'For example: SDG 2, Greenhouse farming, Irrigation, Sensors.'])
     <div class="field">

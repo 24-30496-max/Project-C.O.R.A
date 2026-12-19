@@ -12,7 +12,7 @@
     <meta name="reverb-port" content="{{ config('broadcasting.connections.reverb.options.port') }}">
     <meta name="reverb-scheme" content="{{ config('broadcasting.connections.reverb.options.scheme') }}">
     @if (request()->attributes->get('view_token'))<meta name="view-token" content="{{ request()->attributes->get('view_token') }}">@endif
-    <link rel="icon" href="{{ asset('img/logo.svg') }}" type="image/svg+xml">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23166534'/%3E%3Cpath d='M9 21c0-6.5 4.5-11 12-12-1 7.5-5.5 12-12 12z' fill='%23ffffff'/%3E%3Cpath d='M9 21c3.5-3.5 6.5-5.5 10-7.5' stroke='%23166534' stroke-width='1.5' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='23' cy='9' r='2.5' fill='%2386efac'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@500;600&display=swap">
@@ -108,6 +108,14 @@
                     <h2>Owner/Admin</h2>
                     <ul class="side-nav">
                         <li>
+                            <a href="{{ route('admin.ai-intelligence') }}" @if (request()->routeIs('admin.ai-intelligence') || request()->is('admin/ai-intelligence*')) aria-current="page" @endif>
+                                <span class="side-link-label">
+                                    <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"/><path d="M5 17l.9 2.1L8 20l-2.1.9L5 23l-.9-2.1L2 20l2.1-.9L5 17z"/><path d="M19 15l.7 1.6L21.3 17.3l-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7.7-1.6z"/></svg>
+                                    <span>AI Intelligence</span>
+                                </span>
+                            </a>
+                        </li>
+                        <li>
                             <a href="{{ route('admin.analytics') }}" @if (request()->routeIs('admin.analytics') || request()->is('admin')) aria-current="page" @endif>
                                 <span class="side-link-label">
                                     <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="6" y="12" width="3" height="5" rx="0.5"/><rect x="10.5" y="8" width="3" height="9" rx="0.5"/><rect x="15" y="4" width="3" height="13" rx="0.5"/></svg>
@@ -148,7 +156,9 @@
                                     <li><a href="{{ route('admin.messages') }}" @if (request()->routeIs('admin.messages*') || request()->is('admin/messages*')) aria-current="page" @endif>Messages @if ($unreadMessages)<span class="badge">{{ $unreadMessages }}</span>@endif</a></li>
                                     <li><a href="{{ route('admin.audit') }}" @if (request()->routeIs('admin.audit*') || request()->is('admin/audit*')) aria-current="page" @endif>Audit trail</a></li>
                                     <li><a href="{{ route('admin.sms') }}" @if (request()->routeIs('admin.sms*') || request()->is('admin/sms*')) aria-current="page" @endif>SMS log</a></li>
-                                    <li><a href="{{ route('admin.errors') }}" @if (request()->routeIs('admin.errors*') || request()->is('admin/errors*')) aria-current="page" @endif>Error log</a></li>
+                                    @if (auth()->user()?->role === 'super_admin')
+                                        <li><a href="{{ route('admin.errors') }}" @if (request()->routeIs('admin.errors*') || request()->is('admin/errors*')) aria-current="page" @endif>Error log</a></li>
+                                    @endif
                                 </ul>
                             </details>
                         </li>

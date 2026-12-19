@@ -20,7 +20,7 @@
             @endforeach
         </nav>
 
-        <form class="journal-search" method="get" action="{{ route('articles.index') }}" role="search">
+        <form class="journal-search articles-search-form" method="get" action="{{ route('articles.index') }}" role="search">
             @if ($category)<input type="hidden" name="category" value="{{ $category }}">@endif
             <label class="visually-hidden" for="q">Search articles</label>
             <input id="q" type="search" name="q" value="{{ $search }}" placeholder="Search articles">

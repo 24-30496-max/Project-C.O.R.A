@@ -26,6 +26,8 @@ class LogController extends Controller
 
     public function errors(): View
     {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+
         return view('admin.errors', ['errorLogs' => ErrorLog::latest('created_at')->simplePaginate(30)]);
     }
 

@@ -132,6 +132,9 @@ Route::middleware(['auth', 'verified', 'can:use-dashboard'])->prefix('dashboard'
 
 Route::middleware(['auth', 'verified', 'can:administer'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [Admin\AnalyticsController::class, 'index'])->name('analytics');
+    Route::get('/ai-intelligence', [App\Http\Controllers\AiIntelligenceController::class, 'index'])->name('ai-intelligence');
+    Route::post('/ai-intelligence/analyze', [App\Http\Controllers\AiIntelligenceController::class, 'analyze'])->name('ai-intelligence.analyze');
+    Route::post('/ai-intelligence/ask', [App\Http\Controllers\AiIntelligenceController::class, 'ask'])->name('ai-intelligence.ask');
 
     Route::get('/users', [Admin\UserController::class, 'index'])->name('users');
     Route::patch('/users/{user}', [Admin\UserController::class, 'update'])->name('users.update');
@@ -153,6 +156,17 @@ Route::middleware(['auth', 'verified', 'can:administer'])->prefix('admin')->name
     Route::patch('/messages/{message}', [Admin\MessageController::class, 'update'])->name('messages.update');
 
     Route::get('/audit', [Admin\LogController::class, 'audit'])->name('audit');
-    Route::get('/errors', [Admin\LogController::class, 'errors'])->name('errors');
+    Route::get('/errors', [Admin\LogController::class, 'errors'])->middleware('can:super-admin')->name('errors');
     Route::get('/sms', [Admin\LogController::class, 'sms'])->name('sms');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Smart Operations & Content Assistants (Owner/Admin only)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'verified', 'can:administer'])->prefix('dashboard')->group(function () {
+    Route::post('/tasks/suggest', [Admin\TaskController::class, 'suggest'])->name('dashboard.tasks.suggest');
+    Route::post('/inbox/{message}/triage', [Admin\MessageController::class, 'triage'])->name('dashboard.inbox.triage');
+    Route::post('/cms/draft-field-note', [Admin\ArticleController::class, 'draftFieldNote'])->name('dashboard.cms.draft-field-note');
 });

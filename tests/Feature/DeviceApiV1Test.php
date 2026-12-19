@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Events\TargetsUpdated;
 use App\Models\Device;
 use App\Models\Equipment;
 use App\Models\EquipmentCommand;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class DeviceApiV1Test extends TestCase
@@ -58,5 +60,54 @@ class DeviceApiV1Test extends TestCase
         $this->assertSame('completed', EquipmentCommand::find($id)->status);
         $this->assertTrue(Equipment::where('key', 'water_pump')->first()->is_on);
         $this->postJson('/api/v1/device/ack', ['equipment_key' => 'humidifier', 'is_on' => true, 'source' => 'bogus'], $this->h())->assertStatus(422);
+    }
+
+    public function test_poll_includes_thresholds_and_updating_targets_broadcasts_targets_updated(): void
+    {
+        $this->getJson('/api/v1/device/poll', $this->h())
+            ->assertOk()
+            ->assertJsonPath('thresholds.temp_on', 25)
+            ->assertJsonPath('thresholds.temp_off', 20)
+            ->assertJsonPath('thresholds.hum_low', 50)
+            ->assertJsonPath('thresholds.hum_high', 80)
+            ->assertJsonPath('thresholds.soil_dry', 40.17)
+            ->assertJsonPath('thresholds.soil_wet', 68.25)
+            ->assertJsonPath('thresholds.lux_on', 10)
+            ->assertJsonPath('thresholds.mq_on', 0.68)
+            ->assertJsonPath('thresholds.tank_warn_cm', 20)
+            ->assertJsonMissingPath('thresholds.hum_exh')
+            ->assertJsonMissingPath('thresholds.day_start_hour')
+            ->assertJsonMissingPath('thresholds.day_end_hour');
+
+        Event::fake([TargetsUpdated::class]);
+
+        $owner = User::factory()->owner()->create();
+
+        $this->actingAs($owner)
+            ->put(route('dashboard.targets.update'), [
+                'ranges' => [
+                    'temperature_c' => ['min' => 19, 'max' => 27.5],
+                    'humidity_pct' => ['min' => 55, 'max' => 85],
+                ],
+            ])
+            ->assertRedirect();
+
+        Event::assertDispatched(TargetsUpdated::class, function (TargetsUpdated $event) {
+            return $event->deviceId === 'esp32-01'
+                && $event->broadcastAs() === 'targets.updated'
+                && $event->broadcastOn()[0]->name === 'greenhouse.esp32-01'
+                && $event->broadcastWith()['temp_on'] === 27.5
+                && $event->broadcastWith()['temp_off'] === 19.0
+                && $event->broadcastWith()['hum_low'] === 55.0
+                && $event->broadcastWith()['hum_high'] === 85.0
+                && ! array_key_exists('day_start_hour', $event->broadcastWith());
+        });
+
+        $this->getJson('/api/v1/device/poll', $this->h())
+            ->assertOk()
+            ->assertJsonPath('thresholds.temp_on', 27.5)
+            ->assertJsonPath('thresholds.temp_off', 19)
+            ->assertJsonPath('thresholds.hum_low', 55)
+            ->assertJsonPath('thresholds.hum_high', 85);
     }
 }

@@ -6,6 +6,7 @@ use App\Models\Alert;
 use App\Models\Device;
 use App\Models\SensorReading;
 use App\Models\TargetRange;
+use App\Support\SensorConverter;
 use Illuminate\Support\Collection;
 
 /**
@@ -32,7 +33,7 @@ class AlertService
     /** alert code => target_ranges.metric whose max_alert_repeats applies (others use the default of 5). */
     private const REPEAT_METRIC = [
         'TEMP_HIGH' => 'temperature_c', 'DHT22' => 'temperature_c', 'HUM_LOW' => 'humidity_pct', 'HUM_HIGH' => 'humidity_pct',
-        'SOIL_DRY' => 'soil_raw', 'DARK' => 'light_lux', 'TANK_LOW' => 'water_distance_cm', 'GAS_SPIKE' => 'gas_raw',
+        'SOIL_DRY' => 'soil_moisture', 'DARK' => 'light_lux', 'TANK_LOW' => 'water_distance_cm', 'GAS_SPIKE' => 'gas_raw',
     ];
 
     public function __construct(private SmsService $sms)
@@ -146,9 +147,10 @@ class AlertService
             }
         }
 
-        $soil = $ranges->get('soil_raw');
-        if ($r->soil_raw !== null && $soil?->max_value !== null && $r->soil_raw > $soil->max_value) {
-            $active['SOIL_DRY'] = sprintf('Soil reading %d, dry above %d', $r->soil_raw, $soil->max_value);
+        $soil = $ranges->get('soil_moisture') ?? $ranges->get('soil_raw');
+        $soilPct = $r->soil_moisture ?? SensorConverter::soilPct($r->soil_raw);
+        if ($soilPct !== null && $soil?->min_value !== null && $soilPct < $soil->min_value) {
+            $active['SOIL_DRY'] = sprintf('Soil moisture %.1f%%, dry below %.0f%%', $soilPct, $soil->min_value);
         }
 
         $light = $ranges->get('light_lux');
@@ -162,8 +164,9 @@ class AlertService
         }
 
         $gas = $ranges->get('gas_raw');
-        if ($r->gas_raw !== null && $gas?->max_value !== null && $r->gas_raw > $gas->max_value) {
-            $active['GAS_SPIKE'] = sprintf('Air-quality reading %d, limit %d', $r->gas_raw, $gas->max_value);
+        $gasPct = SensorConverter::gasPct($r->gas_raw);
+        if ($gasPct !== null && $gas?->max_value !== null && $gasPct > $gas->max_value) {
+            $active['GAS_SPIKE'] = sprintf('Air-quality reading %.1f%%, limit %.0f%%', $gasPct, $gas->max_value);
         }
 
         return $active;

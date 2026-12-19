@@ -11,6 +11,7 @@ use App\Models\Equipment;
 use App\Models\EquipmentCommand;
 use App\Models\EquipmentEvent;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 
 /** Actuator Control Module (server side): validates and queues overrides, records equipment state. */
 class EquipmentService
@@ -28,7 +29,7 @@ class EquipmentService
     }
 
     /** Equipment key => target_ranges.metric that carries its Time of ON (seconds, Admin-adjustable). */
-    private const TIME_ON_METRIC = ['water_pump' => 'soil_raw', 'humidifier' => 'humidity_pct'];
+    private const TIME_ON_METRIC = ['water_pump' => 'soil_moisture', 'humidifier' => 'humidity_pct'];
 
     private const TIME_ON_DEFAULT = ['water_pump' => 120, 'humidifier' => 180];
 
@@ -55,6 +56,10 @@ class EquipmentService
             throw new CommandRejected('The water tank is low, so the pump is blocked. Refill the tank first.');
         }
 
+        if ($equipment->key === 'water_pump' && $on && Cache::has("pump_lock_until:device:{$device->id}")) {
+            throw new CommandRejected('The water pump is in its safety cooldown lock. Wait until the timer reaches 00:00.');
+        }
+
         EquipmentCommand::where('device_id', $device->id)
             ->where('equipment_id', $equipment->id)
             ->where('status', 'pending')
@@ -66,6 +71,9 @@ class EquipmentService
             'action' => $on ? 'ON' : 'OFF',
             'requested_by' => $user->id,
         ]);
+
+        // Log the manual toggle immediately in Recent changes (EquipmentEvent) so UI reflects it without waiting.
+        $this->recordState($equipment, $on, 'manual', $user->id);
 
         ActivityLog::record(
             'equipment.command',
@@ -84,6 +92,19 @@ class EquipmentService
         if (! $device || ! $device->isOnline()) {
             throw new CommandRejected('The controller is offline. Use the physical emergency button on the greenhouse.');
         }
+
+        // Cancel/supersede any older pending/delivered actuator commands so cards don't stay stuck in Pending.
+        EquipmentCommand::where('device_id', $device->id)
+            ->whereIn('status', ['pending', 'delivered'])
+            ->where(function ($q) {
+                $q->whereNotNull('equipment_id')
+                    ->orWhere('action', 'emergency_release');
+            })
+            ->update([
+                'status' => 'cancelled',
+                'applied_at' => now(),
+                'note' => 'Superseded by Emergency Stop',
+            ]);
 
         $command = EquipmentCommand::create([
             'device_id' => $device->id,

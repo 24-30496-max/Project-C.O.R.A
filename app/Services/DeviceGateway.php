@@ -48,6 +48,14 @@ class DeviceGateway
 
         if ($command && $command->action === 'emergency_stop') {
             $device->forceFill(['emergency_locked' => true])->save();
+            EquipmentCommand::where('device_id', $device->id)
+                ->whereIn('status', ['pending', 'delivered'])
+                ->whereNotNull('equipment_id')
+                ->update([
+                    'status' => 'cancelled',
+                    'applied_at' => now(),
+                    'note' => 'Superseded by Emergency Stop',
+                ]);
             foreach (Equipment::all() as $item) {
                 $this->equipment->recordState($item, false, 'emergency', $userId);
             }
@@ -62,6 +70,12 @@ class DeviceGateway
 
         $item = Equipment::where('key', $equipmentKey)->first();
         if ($item) {
+            // Clear any remaining pending/delivered commands for this actuator so the card transitions to Done.
+            EquipmentCommand::where('device_id', $device->id)
+                ->where('equipment_id', $item->id)
+                ->whereIn('status', ['pending', 'delivered'])
+                ->update(['status' => 'completed', 'applied_at' => now()]);
+
             $this->equipment->recordState($item, $isOn, $source, $userId);
         }
     }
@@ -115,6 +129,14 @@ class DeviceGateway
 
             case 'emergency_stop':
                 $device->forceFill(['emergency_locked' => true])->save();
+                EquipmentCommand::where('device_id', $device->id)
+                    ->whereIn('status', ['pending', 'delivered'])
+                    ->whereNotNull('equipment_id')
+                    ->update([
+                        'status' => 'cancelled',
+                        'applied_at' => now(),
+                        'note' => 'Superseded by Emergency Stop',
+                    ]);
                 // Spec: stops pump, fans, humidifier and lights, and closes the servo vent.
                 foreach (Equipment::all() as $item) {
                     $this->equipment->recordState($item, false, 'emergency', $command->requested_by);

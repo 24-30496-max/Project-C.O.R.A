@@ -23,6 +23,7 @@ class DeviceController extends Controller
             'temperature_c' => ['nullable', 'numeric', 'between:-40,125'],
             'humidity_pct' => ['nullable', 'numeric', 'between:0,100'],
             'soil_raw' => ['nullable', 'integer', 'between:0,4095'],
+            'soil_moisture' => ['nullable', 'numeric', 'between:0,100'],
             'light_lux' => ['nullable', 'numeric', 'between:0,200000'],
             'water_distance_cm' => ['nullable', 'numeric', 'between:0,500'],
             'gas_raw' => ['nullable', 'integer', 'between:0,4095'],

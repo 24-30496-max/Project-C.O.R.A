@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\TargetRange;
+use App\Services\CoraAiStatusService;
 use App\Services\DeviceGateway;
 use App\Services\ReadingIngestor;
 use Illuminate\Http\JsonResponse;
@@ -23,11 +24,13 @@ class DeviceV1Controller extends Controller
             'temperature_c' => ['nullable', 'numeric', 'between:-40,125'],
             'humidity_pct' => ['nullable', 'numeric', 'between:0,100'],
             'soil_raw' => ['nullable', 'integer', 'between:0,4095'],
+            'soil_moisture' => ['nullable', 'numeric', 'between:0,100'],
             'light_lux' => ['nullable', 'numeric', 'between:0,200000'],
             'water_distance_cm' => ['nullable', 'numeric', 'between:0,500'],
             'gas_raw' => ['nullable', 'integer', 'between:0,4095'],
             'dht_ok' => ['nullable', 'boolean'],
             'firmware' => ['nullable', 'string', 'max:40'],
+            'pump_lock_remaining_sec' => ['nullable', 'integer', 'min:0', 'max:86400'],
         ]);
 
         $reading = $ingestor->ingest($request->attributes->get('device'), $data, $request->ip());
@@ -35,7 +38,7 @@ class DeviceV1Controller extends Controller
         return response()->json(['status' => 'ok', 'reading_id' => $reading->id]);
     }
 
-    public function poll(Request $request, DeviceGateway $gateway): JsonResponse
+    public function poll(Request $request, DeviceGateway $gateway, CoraAiStatusService $aiStatus): JsonResponse
     {
         $device = $request->attributes->get('device');
 
@@ -47,10 +50,15 @@ class DeviceV1Controller extends Controller
             ],
         ]);
 
+        $aiPayload = $aiStatus->forDevice($device);
+
         return response()->json([
             'emergency_locked' => (bool) $device->emergency_locked,
             'target_ranges' => $ranges,
+            'thresholds' => (object) TargetRange::toThresholds(),
             'commands' => $gateway->pullV1($device),
+            'ai' => $aiPayload,
+            'ai_summary' => $aiPayload,
         ]);
     }
 

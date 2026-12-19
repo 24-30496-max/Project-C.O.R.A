@@ -9,10 +9,10 @@ class SensorReading extends Model
 {
     public $timestamps = false;
 
-    public const METRICS = ['temperature_c', 'humidity_pct', 'soil_raw', 'light_lux', 'water_distance_cm', 'gas_raw'];
+    public const METRICS = ['temperature_c', 'humidity_pct', 'soil_moisture', 'light_lux', 'water_distance_cm', 'gas_raw'];
 
     protected $fillable = [
-        'device_id', 'temperature_c', 'humidity_pct', 'soil_raw', 'light_lux',
+        'device_id', 'temperature_c', 'humidity_pct', 'soil_raw', 'soil_moisture', 'light_lux',
         'water_distance_cm', 'gas_raw', 'dht_ok', 'emergency_stop', 'recorded_at',
     ];
 
@@ -21,6 +21,7 @@ class SensorReading extends Model
         return [
             'temperature_c' => 'float',
             'humidity_pct' => 'float',
+            'soil_moisture' => 'float',
             'light_lux' => 'float',
             'water_distance_cm' => 'float',
             'soil_raw' => 'integer',

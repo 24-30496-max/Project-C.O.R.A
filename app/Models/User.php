@@ -14,6 +14,7 @@ class User extends Authenticatable implements MustVerifyEmail
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public const ROLE_SUPER_ADMIN = 'super_admin';
     public const ROLE_OWNER = 'owner';   // Owner/Admin
     public const ROLE_STAFF = 'staff';   // Farm Staff
 
@@ -36,20 +37,26 @@ class User extends Authenticatable implements MustVerifyEmail
         ];
     }
 
-    public function isOwner(): bool
+    public function isSuperAdmin(): bool
     {
-        return $this->role === self::ROLE_OWNER;
+        return $this->role === self::ROLE_SUPER_ADMIN;
     }
 
-    /** Approved Farm Staff or Owner/Admin. Newly registered members wait for approval. */
+    public function isOwner(): bool
+    {
+        return in_array($this->role, [self::ROLE_OWNER, self::ROLE_SUPER_ADMIN], true);
+    }
+
+    /** Approved Farm Staff, Owner/Admin, or Super Admin. Newly registered members wait for approval. */
     public function canUseDashboard(): bool
     {
-        return $this->is_approved && in_array($this->role, [self::ROLE_OWNER, self::ROLE_STAFF], true);
+        return $this->is_approved && in_array($this->role, [self::ROLE_SUPER_ADMIN, self::ROLE_OWNER, self::ROLE_STAFF], true);
     }
 
     public function roleLabel(): string
     {
         return match ($this->role) {
+            self::ROLE_SUPER_ADMIN => 'Super Admin',
             self::ROLE_OWNER => 'Owner/Admin',
             default => 'Farm Staff',
         };

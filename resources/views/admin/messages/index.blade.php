@@ -35,6 +35,7 @@
             @forelse ($messages as $m)
                 @php
                     $categoryLabel = \App\Models\ContactMessage::TYPES[$m->type] ?? ucfirst($m->type ?: 'General');
+                    $autoTriage = $triageMap[$m->id] ?? ['category' => 'Support', 'priority' => 'normal'];
                     $statusClass = $m->status === 'new' ? 'chip-warn' : ($m->status === 'replied' ? 'chip-ok' : 'chip-mute');
                     $receivedLocal = $m->created_at?->copy()->timezone('Asia/Manila');
                     $payload = [
@@ -44,11 +45,14 @@
                         'subject' => $m->subject,
                         'message' => $m->message,
                         'category' => $categoryLabel,
+                        'triage_category' => $autoTriage['category'],
+                        'triage_priority' => $autoTriage['priority'],
                         'status' => $m->status,
                         'status_label' => ucfirst($m->status),
                         'status_class' => $statusClass,
                         'received_at' => $receivedLocal ? 'UTC+08 · '.$receivedLocal->format('d M Y, H:i') : '–',
                         'update_url' => route('admin.messages.update', $m),
+                        'triage_url' => route('dashboard.inbox.triage', $m),
                     ];
                 @endphp
                 <button type="button"
@@ -63,7 +67,10 @@
                     <div class="inbox-row-subject">{{ \Illuminate\Support\Str::limit($m->subject, 65) }}</div>
                     <div class="small muted">{{ $m->email }}</div>
                     <div class="inbox-row-bottom">
-                        <span class="chip chip-mute">{{ $categoryLabel }}</span>
+                        <span class="cluster">
+                            <span class="chip chip-mute">{{ $categoryLabel }}</span>
+                            <span class="chip {{ $autoTriage['priority'] === 'urgent' ? 'chip-bad' : ($autoTriage['priority'] === 'high' ? 'chip-warn' : 'chip-mute') }}" data-row-triage-badge>{{ $autoTriage['category'] }}</span>
+                        </span>
                         <span class="small muted nowrap">{{ $receivedLocal?->format('d M Y · H:i') ?? '–' }}</span>
                     </div>
                 </button>
@@ -85,6 +92,7 @@
         @if ($selectedMessage)
             @php
                 $selCategory = \App\Models\ContactMessage::TYPES[$selectedMessage->type] ?? ucfirst($selectedMessage->type ?: 'General');
+                $selTriage = $triageMap[$selectedMessage->id] ?? ['category' => 'Support', 'priority' => 'normal'];
                 $selStatusClass = $selectedMessage->status === 'new' ? 'chip-warn' : ($selectedMessage->status === 'replied' ? 'chip-ok' : 'chip-mute');
                 $selReceived = $selectedMessage->created_at?->copy()->timezone('Asia/Manila');
                 $replyHref = 'mailto:'.$selectedMessage->email
@@ -96,6 +104,8 @@
                     <div class="cluster">
                         <span class="chip chip-mute" data-reader-category>{{ $selCategory }}</span>
                         <span class="chip {{ $selStatusClass }}" data-reader-status>{{ ucfirst($selectedMessage->status) }}</span>
+                        <span class="chip {{ $selTriage['priority'] === 'urgent' ? 'chip-bad' : ($selTriage['priority'] === 'high' ? 'chip-warn' : 'chip-mute') }}" data-triage-category>{{ $selTriage['category'] }}</span>
+                        <span class="chip chip-mute" data-triage-priority>Priority: {{ ucfirst($selTriage['priority']) }}</span>
                     </div>
                     <div class="inbox-nav-btns">
                         <button type="button" class="btn btn-sm" data-inbox-prev aria-label="Previous message">← Prev</button>
@@ -122,6 +132,29 @@
                 </div>
 
                 <div class="inbox-reader-content" data-reader-body>{{ $selectedMessage->message }}</div>
+
+                <section class="inbox-triage-box" data-triage-panel>
+                    <div class="inbox-triage-head">
+                        <div>
+                            <h3>AI Triage &amp; Reply Draft</h3>
+                            <p class="small muted" data-triage-status>Generate a category classification and tailored reply draft for this message.</p>
+                        </div>
+                        <button type="button"
+                                class="btn btn-sm btn-primary"
+                                data-inbox-triage-btn
+                                data-triage-url="{{ route('dashboard.inbox.triage', $selectedMessage) }}">
+                            Triage &amp; Draft Reply
+                        </button>
+                    </div>
+                    <div class="field mt-1">
+                        <label for="inbox-triage-draft" class="visually-hidden">Reply draft</label>
+                        <textarea id="inbox-triage-draft" rows="5" class="inbox-triage-textarea" placeholder="Click Triage &amp; Draft Reply to generate an editable response..." data-triage-draft></textarea>
+                    </div>
+                    <div class="cluster mt-1">
+                        <button type="button" class="btn btn-sm" data-triage-copy disabled>Copy Draft</button>
+                        <a href="{{ $replyHref }}" class="btn btn-sm" data-triage-mailto>Open Draft in Email App</a>
+                    </div>
+                </section>
             </div>
 
             <div class="inbox-reader-foot">

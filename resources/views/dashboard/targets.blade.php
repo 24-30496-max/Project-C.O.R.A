@@ -18,6 +18,7 @@
     $sensorTitles = [
         'temperature_c' => 'Temperature',
         'humidity_pct' => 'Humidity',
+        'soil_moisture' => 'Soil Moisture',
         'soil_raw' => 'Soil Moisture',
         'light_lux' => 'Ambient Light',
         'water_distance_cm' => 'Water Reservoir Level',
@@ -26,13 +27,13 @@
     $equipmentLabels = [
         'temperature_c' => 'Controls Exhaust Fan',
         'humidity_pct' => 'Controls Misting System',
+        'soil_moisture' => 'Controls Irrigation Pump',
         'soil_raw' => 'Controls Irrigation Pump',
         'light_lux' => 'Alert only',
         'water_distance_cm' => 'Alert only',
         'gas_raw' => 'Alert only',
     ];
     $invertedHints = [
-        'soil_raw' => 'Higher = Drier',
         'water_distance_cm' => 'Larger = Lower Tank',
     ];
     $reading = $latestReading ?? null;
@@ -43,6 +44,9 @@
         foreach (\App\Models\SensorReading::METRICS as $metric) {
             $isDhtFault = ! $reading->dht_ok && in_array($metric, ['temperature_c', 'humidity_pct'], true);
             $val = $reading->{$metric};
+            if ($metric === 'soil_moisture' && $val === null) {
+                $val = \App\Support\SensorConverter::soilPct($reading->soil_raw);
+            }
             $valid = ! $isDhtFault && $val !== null && is_numeric($val) && is_finite((float) $val);
             if (! $valid) {
                 $faultCount++;
@@ -114,8 +118,13 @@
                         @php
                             $isCalibrated = (bool) old("ranges.{$r->metric}.calibrated", $r->is_calibrated);
                             $isDhtFault = $reading && ! $reading->dht_ok && in_array($r->metric, ['temperature_c', 'humidity_pct'], true);
-                            $liveVal = ($reading && ! $isDhtFault) ? $reading->{$r->metric} : null;
-                            $formattedLive = $liveVal !== null ? rtrim(rtrim(number_format((float) $liveVal, 2), '0'), '.') : null;
+                            $rawLiveVal = ($reading && ! $isDhtFault) ? $reading->{$r->metric} : null;
+                            if ($r->metric === 'soil_moisture' && $rawLiveVal === null && $reading?->soil_raw !== null) {
+                                $liveVal = \App\Support\SensorConverter::soilPct($reading->soil_raw);
+                            } else {
+                                $liveVal = \App\Support\SensorConverter::convert($r->metric, $rawLiveVal);
+                            }
+                            $formattedLive = $liveVal !== null ? rtrim(rtrim(number_format((float) $liveVal, 1), '0'), '.') : null;
                             $outOfRange = $liveVal !== null && (
                                 ($r->min_value !== null && (float) $liveVal < (float) $r->min_value) ||
                                 ($r->max_value !== null && (float) $liveVal > (float) $r->max_value)
@@ -124,7 +133,7 @@
                         <tr class="{{ $isCalibrated ? 'is-calibrated' : 'is-uncalibrated' }}" data-range-card>
                             <td class="td-sensor">
                                 <div class="sensor-title">{{ $sensorTitles[$r->metric] ?? $r->label }}</div>
-                                <div class="sensor-meta-mono">{{ $r->metric }}@if ($r->unit) · {{ $r->unit }}@endif</div>
+                                <div class="sensor-meta-mono">{{ $r->metric === 'soil_raw' ? 'soil_moisture' : $r->metric }} · {{ in_array($r->metric, ['soil_raw', 'soil_moisture', 'gas_raw'], true) ? '%' : $r->unit }}</div>
                                 <div class="sensor-equip">
                                     <span>{{ $equipmentLabels[$r->metric] ?? 'Alert only' }}</span>
                                     @if (isset($invertedHints[$r->metric]))
@@ -137,7 +146,7 @@
                                     <span class="chip chip-bad">Sensor fault</span>
                                 @elseif ($formattedLive !== null)
                                     <span class="chip {{ $outOfRange ? 'chip-warn' : 'chip-ok' }}">
-                                        {{ $formattedLive }}@if ($r->unit) {{ $r->unit }}@endif
+                                        {{ $formattedLive }} {{ in_array($r->metric, ['soil_raw', 'soil_moisture', 'gas_raw'], true) ? '%' : $r->unit }}
                                     </span>
                                 @else
                                     <span class="chip chip-mute">–</span>

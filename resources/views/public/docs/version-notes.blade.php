@@ -10,17 +10,19 @@
     </div>
     <div class="stack maxw-m">
         <article class="card">
-            <h2>Planned: version 0.3</h2>
+            <h2>Version 0.3 <span class="muted small">December 2026</span> <span class="chip chip-ok">Current release</span></h2>
+            <p class="mt-1">Project C.O.R.A. v0.3 — Telemetry Parity, AI Intelligence &amp; Hardware Calibration Release.</p>
             <ul class="mt-2">
-                <li>Optional multi-factor sign-in (TOTP / authenticator app).</li>
-                <li>Automated daily sensor summary exports (CSV / PDF).</li>
-                <li><strong>C.O.R.A. AI Farm Copilot:</strong> Natural-language daily shift briefings and Q&amp;A backed by live sensor history, alert logs, and equipment overrides.</li>
-                <li><strong>Predictive Microclimate &amp; Sensor Drift Alerts:</strong> Early anomaly warnings for gradual humidity/soil moisture shifts and faulty probe detection (advisory-only, keeping ESP32-S3 threshold safety rules deterministic).</li>
-                <li><strong>Smart Operations &amp; Content Assistants:</strong> AI-suggested staff maintenance tasks, automatic Contact Inbox triage/reply drafts, and field-note article drafting in the CMS.</li>
+                <li><strong>End-to-End Soil Moisture (%) Migration:</strong> Unified Soil Moisture as a 0–100% reading across Live readings, History charts, Target ranges, Ask C.O.R.A. AI, and the ESP32-S3 TFT display.</li>
+                <li><strong>Air Quality (MQ-135) Percentage Calibration:</strong> Calibrated MQ-135 to 0–100% with a 0–30% safe target range and a clear Clean / Elevated / Alert zone indicator on Live readings.</li>
+                <li><strong>Water Pump Cooldown Lock Sync:</strong> Synced the ESP32-S3 safety cooldown timer (<code>LOCKED / MM:SS</code> on TFT Page 4) with a live <code>Locked · MM:SS</code> countdown and toggle lock on the web dashboard.</li>
+                <li><strong>Always-On ESP32-S3 Local Portal (Port 80):</strong> Added a persistent controller portal with a 1-tap LOCAL/ONLINE toggle and an interactive Mesh Shade Calibration stopwatch tool persisted to NVS.</li>
+                <li><strong>Animated 6-Page TFT &amp; AI Summary Sync:</strong> Added real-time <code>env_score</code>, <code>insight</code>, and <code>forecast</code> sync to TFT Page 6/6 with automatic refresh and clean Ask C.O.R.A. AI formatting.</li>
+                <li><strong>Role Separation:</strong> Kept the Owner/Admin workspace clean by restricting <code>/admin/errors</code> and its sidebar link to <code>super_admin</code>.</li>
             </ul>
         </article>
         <article class="card">
-            <h2>Version 0.2 <span class="muted small">December 2026</span> <span class="chip chip-ok">Current release</span></h2>
+            <h2>Version 0.2 <span class="muted small">December 2026</span></h2>
             <p class="mt-1">UI &amp; Workflow Release.</p>
             <ul class="mt-2">
                 <li>Redesigned Owner &amp; Staff workspace with unified 2-column grids, single-card sensor target ranges, and live health pills.</li>

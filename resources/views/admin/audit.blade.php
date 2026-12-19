@@ -16,7 +16,7 @@
     <tbody>
     @forelse ($logs as $log)
         <tr>
-            <td class="nowrap">{{ $log->created_at->format('M j, g:i:s a') }}</td>
+            <td class="nowrap">{{ $log->created_at?->timezone('Asia/Manila')->format('M j, g:i:s a') ?? '—' }}</td>
             <td>{{ $log->user?->name ?? 'Visitor or system' }}</td>
             <td>{{ $log->description }}</td>
             <td><span class="chip chip-mute">{{ $log->action }}</span></td>

@@ -50,7 +50,7 @@ class HomeController extends Controller
     private function snapshot(): array
     {
         $demo = [
-            'temperature_c' => 24.0, 'humidity_pct' => 65.0, 'soil_raw' => 1650,
+            'temperature_c' => 24.0, 'humidity_pct' => 65.0, 'soil_moisture' => 58.0, 'soil_raw' => 1650,
             'light_lux' => 5200.0, 'water_distance_cm' => 8.5, 'gas_raw' => 910,
         ];
 
@@ -64,7 +64,11 @@ class HomeController extends Controller
 
         $metrics = [];
         foreach (SensorReading::METRICS as $key) {
-            $metrics[$key] = $reading->{$key} ?? $demo[$key];
+            $val = $reading->{$key};
+            if ($key === 'soil_moisture' && $val === null && $reading->soil_raw !== null) {
+                $val = \App\Support\SensorConverter::soilPct($reading->soil_raw);
+            }
+            $metrics[$key] = $val ?? $demo[$key];
         }
 
         return [

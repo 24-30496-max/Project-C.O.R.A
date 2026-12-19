@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Dashboard;
 
+use App\Events\TargetsUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Alert;
@@ -9,12 +10,15 @@ use App\Models\Device;
 use App\Models\SensorReading;
 use App\Models\SmsLog;
 use App\Models\TargetRange;
+use App\Models\TelemetryReading;
 use App\Services\DashboardData;
+use App\Support\SensorConverter;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -44,8 +48,18 @@ class DashboardController extends Controller
 
     public function history(Request $request): View
     {
+        $metrics = TargetRange::orderBy('id')->get(['metric', 'label', 'unit'])->map(function ($m) {
+            if ($m->metric === 'soil_raw' || $m->metric === 'soil_moisture') {
+                $m->metric = 'soil_moisture';
+                $m->label = 'Soil moisture';
+                $m->unit = '%';
+            }
+
+            return $m;
+        });
+
         return view('dashboard.history', [
-            'metrics' => TargetRange::orderBy('id')->get(['metric', 'label', 'unit']),
+            'metrics' => $metrics,
             'defaultRange' => $request->user()->pref('chart_range', '24h'),
             'unit' => $request->user()->pref('temp_unit', 'c'),
         ]);
@@ -55,12 +69,12 @@ class DashboardController extends Controller
     public function historyData(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'metric' => ['required', Rule::in(SensorReading::METRICS)],
+            'metric' => ['required', Rule::in(array_merge(SensorReading::METRICS, ['soil_raw']))],
             'range' => ['required', Rule::in(array_keys(self::RANGES))],
         ]);
 
         [$hours, $bucket] = self::RANGES[$data['range']];
-        $metric = $data['metric']; // validated against a fixed list, so safe to place in the query
+        $metric = $data['metric'] === 'soil_raw' ? 'soil_moisture' : $data['metric'];
         $device = Device::current();
 
         if (! $device) {
@@ -71,22 +85,46 @@ class DashboardController extends Controller
             ? "CAST(strftime('%s', recorded_at) AS INTEGER) / {$bucket}"
             : "FLOOR(UNIX_TIMESTAMP(recorded_at) / {$bucket})";
 
-        $rows = SensorReading::query()
-            ->where('device_id', $device->id)
-            ->where('recorded_at', '>=', now()->subHours($hours))
-            ->whereNotNull($metric)
-            ->selectRaw("MIN(recorded_at) as t, AVG({$metric}) as v")
-            ->groupByRaw($bucketExpr)
-            ->orderBy('t')
-            ->get();
+        $points = collect();
+        $hasSoilMoistureCol = $metric !== 'soil_moisture' || Schema::hasColumn('sensor_readings', 'soil_moisture');
 
-        $points = $rows->map(fn ($r) => [
-            't' => Carbon::parse($r->t, config('app.timezone'))->toIso8601String(),
-            'v' => round((float) $r->v, 2),
-        ])->values();
+        if ($hasSoilMoistureCol) {
+            $rows = SensorReading::query()
+                ->where('device_id', $device->id)
+                ->where('recorded_at', '>=', now()->subHours($hours))
+                ->whereNotNull($metric)
+                ->selectRaw("MIN(recorded_at) as t, AVG({$metric}) as v")
+                ->groupByRaw($bucketExpr)
+                ->orderBy('t')
+                ->get();
+
+            $points = $rows->map(fn ($r) => [
+                't' => Carbon::parse($r->t, config('app.timezone'))->toIso8601String(),
+                'v' => round((float) SensorConverter::convert($metric, (float) $r->v), 2),
+            ])->values();
+        }
+
+        if ($metric === 'soil_moisture' && $points->isEmpty()) {
+            $fallbackRows = SensorReading::query()
+                ->where('device_id', $device->id)
+                ->where('recorded_at', '>=', now()->subHours($hours))
+                ->whereNotNull('soil_raw')
+                ->selectRaw("MIN(recorded_at) as t, AVG(soil_raw) as v")
+                ->groupByRaw($bucketExpr)
+                ->orderBy('t')
+                ->get();
+
+            $points = $fallbackRows->map(fn ($r) => [
+                't' => Carbon::parse($r->t, config('app.timezone'))->toIso8601String(),
+                'v' => round((float) SensorConverter::soilPct((float) $r->v), 2),
+            ])->values();
+        }
 
         $values = $points->pluck('v');
-        $target = TargetRange::where('metric', $metric)->first(['min_value', 'max_value']);
+        $target = $metric === 'soil_moisture'
+            ? (TargetRange::where('metric', 'soil_moisture')->first(['min_value', 'max_value'])
+                ?? TargetRange::where('metric', 'soil_raw')->first(['min_value', 'max_value']))
+            : TargetRange::where('metric', $metric)->first(['min_value', 'max_value']);
 
         return response()->json([
             'points' => $points,
@@ -105,13 +143,14 @@ class DashboardController extends Controller
 
         return response()->streamDownload(function () use ($device, $since) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['recorded_at_utc', 'temperature_c', 'humidity_pct', 'soil_raw', 'light_lux', 'water_distance_cm', 'gas_raw', 'dht_ok', 'emergency_stop']);
+            fputcsv($out, ['recorded_at_utc', 'temperature_c', 'humidity_pct', 'soil_moisture_pct', 'soil_raw', 'light_lux', 'water_distance_cm', 'gas_raw', 'dht_ok', 'emergency_stop']);
 
             if ($device) {
                 SensorReading::where('device_id', $device->id)->where('recorded_at', '>=', $since)
                     ->lazyById(1000)
                     ->each(fn (SensorReading $r) => fputcsv($out, [
-                        $r->recorded_at->toDateTimeString(), $r->temperature_c, $r->humidity_pct, $r->soil_raw,
+                        $r->recorded_at->toDateTimeString(), $r->temperature_c, $r->humidity_pct,
+                        $r->soil_moisture ?? SensorConverter::soilPct($r->soil_raw), $r->soil_raw,
                         $r->light_lux, $r->water_distance_cm, $r->gas_raw, (int) $r->dht_ok, (int) $r->emergency_stop,
                     ]));
             }
@@ -207,6 +246,9 @@ class DashboardController extends Controller
                 ActivityLog::record('targets.update', "Changed target range: {$range->label}", ['metric' => $metric, 'range' => $new]);
             }
         }
+
+        $deviceId = TelemetryReading::query()->latest('id')->value('device_id') ?? 'esp32-01';
+        broadcast(new TargetsUpdated($deviceId, TargetRange::toThresholds()));
 
         return back()->with('status', 'New target ranges have been saved and applied.');
     }
