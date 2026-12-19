@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class TargetRange extends Model
 {
@@ -30,9 +31,9 @@ class TargetRange extends Model
      *
      * @return array<string, float|int>
      */
-    public static function toThresholds(): array
+    public static function toThresholds(?Collection $ranges = null): array
     {
-        $ranges = static::all()->keyBy('metric');
+        $ranges = ($ranges ?? static::all())->keyBy('metric');
         $thresholds = [];
 
         if ($temp = $ranges->get('temperature_c')) {

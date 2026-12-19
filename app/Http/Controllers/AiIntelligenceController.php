@@ -253,15 +253,16 @@ class AiIntelligenceController extends Controller
             'has_live_data' => (bool) ($latestTr || $latestSr),
         ];
 
-        // Relay / actuator states
+        // Relay / actuator states (aligned with ESP32-S3 V19: R1=Water Pump, R2=Ventilation Fans, R3=Grow Lights, R4=Misting Humidifier, SHADE=Mesh Cover)
         $equipment = Equipment::query()->get()->keyBy('key');
         $actuators = $latestTr?->actuators ?? [];
+        $meshOpen = (bool) ($actuators['shade_mesh'] ?? $actuators['mesh_cover'] ?? $equipment->get('mesh_cover')?->is_on ?? false);
         $relays = [
-            'R1' => (bool) ($actuators['R1'] ?? $actuators['pump'] ?? $equipment->get('pump')?->is_on ?? false),
-            'R2' => (bool) ($actuators['R2'] ?? $actuators['misting'] ?? $equipment->get('misting')?->is_on ?? false),
-            'R3' => (bool) ($actuators['R3'] ?? $actuators['exhaust'] ?? $equipment->get('exhaust')?->is_on ?? false),
-            'R4' => (bool) ($actuators['R4'] ?? $actuators['light'] ?? $equipment->get('light')?->is_on ?? false),
-            'shade_deg' => (int) ($actuators['shade_deg'] ?? 0),
+            'R1' => (bool) ($actuators['R1'] ?? $actuators['water_pump'] ?? $actuators['pump'] ?? $equipment->get('water_pump')?->is_on ?? $equipment->get('pump')?->is_on ?? false),
+            'R2' => (bool) ($actuators['R2'] ?? $actuators['ventilation_fans'] ?? $actuators['exhaust_fans'] ?? $actuators['exhaust_fan'] ?? $actuators['fans'] ?? $equipment->get('ventilation_fans')?->is_on ?? $equipment->get('fans')?->is_on ?? false),
+            'R3' => (bool) ($actuators['R3'] ?? $actuators['grow_lights'] ?? $actuators['grow_light'] ?? $equipment->get('grow_lights')?->is_on ?? $equipment->get('light')?->is_on ?? false),
+            'R4' => (bool) ($actuators['R4'] ?? $actuators['humidifier'] ?? $actuators['misting'] ?? $equipment->get('humidifier')?->is_on ?? $equipment->get('misting')?->is_on ?? false),
+            'shade_deg' => (int) ($actuators['shade_deg'] ?? ($meshOpen ? 180 : 0)),
         ];
 
         // Active faults (ERR 000 - ERR 007)
@@ -592,12 +593,24 @@ class AiIntelligenceController extends Controller
             "You are C.O.R.A. AI, a friendly, natural-sounding greenhouse assistant and operator copilot.\n"
             ."%s\n"
             ."Device Status: %s\n"
-            ."Mode: %s | Relays: R1=%s, R2=%s, shade=%d deg\n"
+            ."Mode: %s | Actuators: R1 Water Pump=%s, R2 Ventilation Fans=%s, R3 Grow Lights=%s, R4 Misting Humidifier=%s, Retractable Mesh Cover=%d deg\n"
             ."Live Telemetry: Temp %.1f°C, Humidity %.0f%%, Soil Moisture %.0f%% (Target: 40–75%%), Tank %.1f cm, Light %.0f lux, MQ-135 Air Quality %.0f%% (Target: 0–30%%), Active Faults: %s\n"
             ."Target Threshold Ranges: %s\n\n"
-            ."Tool & Confirmation Guardrail:\n"
-            ."- Only call set_relay, set_mode, or update_threshold when the operator gives a direct, explicit command (e.g., \"Turn on R1\", \"Turn off R2\", \"Set shade to 90\", \"Switch to MANUAL\", \"Set max temp to 30\").\n"
-            ."- If the request is ambiguous or changes critical irrigation/thresholds indirectly (e.g., \"Cool it down\", \"Water the plants\", \"Adjust thresholds for lettuce\"), do NOT call any tool yet—ask for confirmation with the exact proposed action first.\n"
+            ."Complete Project C.O.R.A. Hardware Map (ESP32-S3 + Dashboard):\n"
+            ."- R1 -> Water Pump (key: water_pump; aliases: pump, water pump, irrigation, watering)\n"
+            ."- R2 -> Ventilation Fans (key: ventilation_fans; 2 intake + 1 exhaust 12V fans; aliases: ventilation fans, fans, fan, exhaust fan, exhaust fans, intake fan, blower)\n"
+            ."- R3 -> Grow Lights (key: grow_lights; LED grow lights; aliases: grow lights, grow light, lights, light, LED, lamp)\n"
+            ."- R4 -> Misting Humidifier (key: humidifier; aliases: misting humidifier, humidifier, misting, mist, mister, fogger)\n"
+            ."- shade -> Retractable Mesh Cover Servo (key: mesh_cover; 0-180 deg; aliases: shade, mesh, mesh cover, retractable mesh cover, shade mesh, cover, canopy)\n\n"
+            ."Natural Command Phrasing Rules:\n"
+            ."- \"open\" / \"turn on\" / \"start\" + an electrical actuator (water pump, ventilation fans, misting humidifier, grow lights) = turn that relay ON (e.g., \"open grow light\" -> set_relay(relay=\"R3\", state=\"ON\"); \"open fan\" -> set_relay(relay=\"R2\", state=\"ON\")).\n"
+            ."- \"close\" / \"turn off\" / \"stop\" + an electrical actuator = turn that relay OFF.\n"
+            ."- \"open shade\" / \"close shade\" / \"retract\" / \"mesh\" / \"cover\" = control the Retractable Mesh Cover servo via set_relay(relay=\"shade\", state=\"180\" to open/deploy or \"0\" to close/retract, or exact angle 0-180).\n\n"
+            ."Tool, Safety & Confirmation Guardrails:\n"
+            ."- Only call set_relay, set_mode, or update_threshold when the operator gives a direct, explicit command targeting a specific known actuator or setting.\n"
+            ."- NEVER guess or default to shade (180°) when a command is unclear or does not clearly match one of the 5 actuators above. Instead, ask the user to clarify which actuator they mean.\n"
+            ."- If the request changes critical irrigation/thresholds indirectly (e.g., \"Cool it down\", \"Water the plants\", \"Adjust thresholds for lettuce\"), do NOT call any tool yet—ask for confirmation with the exact proposed action first.\n"
+            ."- Always confirm actuator actions using the friendly equipment name (e.g., \"Grow lights turned ON\", \"Ventilation fans turned ON\", \"Water pump turned OFF\", \"Misting humidifier turned ON\", \"Retractable mesh cover set to 180°\"). NEVER reply with raw relay codes like R1, R2, R3, or R4.\n"
             ."- For casual greetings or general chat, reply naturally without dumping sensor numbers unless asked.\n\n"
             ."Formatting Rules:\n"
             ."- Always report Soil Moisture in %% (target 40–75%%) and MQ-135 Air Quality in %% (target 0–30%%), never raw ADC or voltage.\n"
@@ -609,6 +622,8 @@ class AiIntelligenceController extends Controller
             $t['mode'],
             $r['R1'] ? 'ON' : 'OFF',
             $r['R2'] ? 'ON' : 'OFF',
+            $r['R3'] ? 'ON' : 'OFF',
+            $r['R4'] ? 'ON' : 'OFF',
             $r['shade_deg'],
             $t['temp'],
             $t['humidity'],
@@ -624,18 +639,18 @@ class AiIntelligenceController extends Controller
             'functionDeclarations' => [
                 [
                     'name' => 'set_relay',
-                    'description' => 'Control a greenhouse actuator relay (R1 water pump, R2 misting humidifier) or retractable shade angle (0-180 degrees). Automatically switches mode to MANUAL.',
+                    'description' => 'Control a greenhouse actuator: R1 (Water Pump), R2 (Ventilation Fans), R3 (Grow Lights), R4 (Misting Humidifier), or shade (Retractable Mesh Cover servo, 0-180 degrees). Automatically switches mode to MANUAL.',
                     'parameters' => [
                         'type' => 'OBJECT',
                         'properties' => [
                             'relay' => [
                                 'type' => 'STRING',
-                                'description' => 'Target actuator: R1, R2, or shade',
-                                'enum' => ['R1', 'R2', 'shade'],
+                                'description' => 'Target actuator: R1 (Water Pump), R2 (Ventilation Fans), R3 (Grow Lights), R4 (Misting Humidifier), or shade (Retractable Mesh Cover)',
+                                'enum' => ['R1', 'R2', 'R3', 'R4', 'shade'],
                             ],
                             'state' => [
                                 'type' => 'STRING',
-                                'description' => 'ON or OFF for R1/R2, or angle 0-180 for shade',
+                                'description' => 'ON or OFF for R1/R2/R3/R4, or angle 0-180 (0=close/retract, 180=open) for shade',
                             ],
                         ],
                         'required' => ['relay', 'state'],
@@ -803,17 +818,33 @@ class AiIntelligenceController extends Controller
 
     private function executeSetRelay(array $args, $user = null): array
     {
-        $relay = strtoupper(trim((string) ($args['relay'] ?? '')));
+        $rawRelay = strtoupper(trim((string) ($args['relay'] ?? '')));
         $rawState = strtoupper(trim((string) ($args['state'] ?? '')));
 
-        if (! in_array($relay, ['R1', 'R2', 'SHADE'], true)) {
-            return ['ok' => false, 'message' => 'Invalid relay. Use R1, R2, or shade.', 'badge' => null];
+        $relayAliases = [
+            'R1' => 'R1', 'WATER_PUMP' => 'R1', 'PUMP' => 'R1',
+            'R2' => 'R2', 'VENTILATION_FANS' => 'R2', 'EXHAUST_FAN' => 'R2', 'EXHAUST_FANS' => 'R2', 'FANS' => 'R2', 'FAN' => 'R2',
+            'R3' => 'R3', 'GROW_LIGHTS' => 'R3', 'GROW_LIGHT' => 'R3', 'LIGHTS' => 'R3', 'LIGHT' => 'R3',
+            'R4' => 'R4', 'HUMIDIFIER' => 'R4', 'MISTING' => 'R4', 'MIST' => 'R4',
+            'SHADE' => 'SHADE', 'MESH' => 'SHADE', 'MESH_COVER' => 'SHADE', 'SHADE_MESH' => 'SHADE', 'COVER' => 'SHADE',
+        ];
+        $relay = $relayAliases[$rawRelay] ?? null;
+
+        if ($relay === null) {
+            return ['ok' => false, 'message' => 'Unknown actuator. Specify Water Pump, Ventilation Fans, Grow Lights, Misting Humidifier, or Retractable Mesh Cover.', 'badge' => null];
         }
 
         $latestTr = TelemetryReading::query()->latest('id')->first();
 
         if ($relay === 'SHADE') {
-            $angle = max(0, min(180, (int) $rawState));
+            if (in_array($rawState, ['OPEN', 'ON', 'TRUE', '1'], true)) {
+                $angle = 180;
+            } elseif (in_array($rawState, ['CLOSE', 'CLOSED', 'RETRACT', 'OFF', 'FALSE', '0'], true)) {
+                $angle = 0;
+            } else {
+                $angle = max(0, min(180, (int) $rawState));
+            }
+
             $on = $angle > 0;
             $equipment = Equipment::where('key', 'mesh_cover')->first();
 
@@ -828,26 +859,35 @@ class AiIntelligenceController extends Controller
             if ($latestTr) {
                 $actuators = is_array($latestTr->actuators) ? $latestTr->actuators : [];
                 $actuators['shade_deg'] = $angle;
+                $actuators['shade_mesh'] = $on;
                 $latestTr->forceFill(['mode' => 'MANUAL', 'actuators' => $actuators])->save();
             }
 
-            ActivityLog::record('ai.set_relay', "C.O.R.A. AI set shade to {$angle}° (MANUAL)", ['relay' => 'shade', 'angle' => $angle], $user);
+            ActivityLog::record('ai.set_relay', "C.O.R.A. AI set Retractable mesh cover to {$angle}° (MANUAL)", ['relay' => 'shade', 'angle' => $angle], $user);
 
             return [
                 'ok' => true,
-                'message' => "Shade angle set to {$angle}° and system mode switched to MANUAL.",
-                'badge' => "SHADE: {$angle}°",
+                'message' => "Retractable mesh cover set to {$angle}° and system mode switched to MANUAL.",
+                'badge' => "Mesh Cover: {$angle}°",
             ];
         }
 
         $isOn = in_array($rawState, ['ON', '1', 'TRUE', 'START', 'OPEN'], true);
         $isOff = in_array($rawState, ['OFF', '0', 'FALSE', 'STOP', 'CLOSE'], true);
+
+        $relayMap = [
+            'R1' => ['keys' => ['water_pump', 'pump'], 'label' => 'Water pump', 'alias' => 'water_pump'],
+            'R2' => ['keys' => ['ventilation_fans', 'fans', 'exhaust'], 'label' => 'Ventilation fans', 'alias' => 'ventilation_fans'],
+            'R3' => ['keys' => ['grow_lights', 'light'], 'label' => 'Grow lights', 'alias' => 'grow_lights'],
+            'R4' => ['keys' => ['humidifier', 'misting'], 'label' => 'Misting humidifier', 'alias' => 'humidifier'],
+        ];
+        $meta = $relayMap[$relay];
+
         if (! $isOn && ! $isOff) {
-            return ['ok' => false, 'message' => 'Invalid state for '.$relay.'. Use ON or OFF.', 'badge' => null];
+            return ['ok' => false, 'message' => "Invalid state for {$meta['label']}. Use ON or OFF.", 'badge' => null];
         }
 
-        $keys = $relay === 'R1' ? ['water_pump', 'pump'] : ['humidifier', 'misting'];
-        $equipment = Equipment::whereIn('key', $keys)->first();
+        $equipment = Equipment::whereIn('key', $meta['keys'])->first();
 
         if ($equipment && $user) {
             try {
@@ -860,16 +900,17 @@ class AiIntelligenceController extends Controller
         if ($latestTr) {
             $actuators = is_array($latestTr->actuators) ? $latestTr->actuators : [];
             $actuators[$relay] = $isOn;
+            $actuators[$meta['alias']] = $isOn;
             $latestTr->forceFill(['mode' => 'MANUAL', 'actuators' => $actuators])->save();
         }
 
         $stateLabel = $isOn ? 'ON' : 'OFF';
-        ActivityLog::record('ai.set_relay', "C.O.R.A. AI set {$relay} {$stateLabel} (MANUAL)", ['relay' => $relay, 'on' => $isOn], $user);
+        ActivityLog::record('ai.set_relay', "C.O.R.A. AI turned {$meta['label']} {$stateLabel} (MANUAL)", ['relay' => $relay, 'equipment' => $meta['alias'], 'on' => $isOn], $user);
 
         return [
             'ok' => true,
-            'message' => "{$relay} turned {$stateLabel} and system mode switched to MANUAL.",
-            'badge' => "{$relay}: {$stateLabel}",
+            'message' => "{$meta['label']} turned {$stateLabel} and system mode switched to MANUAL.",
+            'badge' => "{$meta['label']}: {$stateLabel}",
         ];
     }
 

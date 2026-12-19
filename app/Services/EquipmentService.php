@@ -20,6 +20,10 @@ class EquipmentService
     public function recordState(Equipment $equipment, bool $on, string $source, ?int $userId = null): void
     {
         if ($equipment->is_on === $on && $equipment->last_changed_at !== null) {
+            if ($equipment->last_source !== $source && $source === 'manual') {
+                $equipment->forceFill(['last_source' => $source])->save();
+            }
+
             return;
         }
 

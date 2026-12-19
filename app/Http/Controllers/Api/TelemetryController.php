@@ -28,6 +28,8 @@ class TelemetryController extends Controller
             'water_level_cm' => ['nullable', 'numeric', 'min:0'],
             'soil_raw' => ['nullable', 'integer', 'between:0,4095'],
             'pump_lock_remaining_sec' => ['nullable', 'integer', 'min:0', 'max:86400'],
+            'source' => ['nullable', 'string', 'max:32'],
+            'manual_override' => ['nullable', 'boolean'],
             'actuators' => ['required_without_all:relays,outputs', 'nullable', 'array'],
             'relays' => ['nullable', 'array'],
             'outputs' => ['nullable', 'array'],
@@ -54,6 +56,9 @@ class TelemetryController extends Controller
             'dht_ok' => true,
             'emergency_stop' => (bool) $data['estop'],
             'firmware' => null,
+            'mode' => $data['mode'],
+            'source' => $data['source'] ?? null,
+            'manual_override' => $data['manual_override'] ?? null,
             'outputs' => $rawOutputs,
             'pump_lock_remaining_sec' => $data['pump_lock_remaining_sec'] ?? null,
         ];
@@ -64,7 +69,14 @@ class TelemetryController extends Controller
         $broadcastData['gas_pct'] = SensorConverter::gasPct($sensorData['gas_raw']);
         $broadcastData['pump_lock_remaining_sec'] = (int) ($data['pump_lock_remaining_sec'] ?? 0);
 
-        TelemetryUpdated::dispatch($data['device_id'], $broadcastData);
+        $deviceId = $data['device_id'];
+        dispatch(function () use ($deviceId, $broadcastData) {
+            try {
+                TelemetryUpdated::dispatch($deviceId, $broadcastData);
+            } catch (\Throwable) {
+                // Never fail or stall device telemetry if Reverb is temporarily unreachable.
+            }
+        })->afterResponse();
 
         return response()->json(['ok' => true, 'id' => $reading->id], 201);
     }

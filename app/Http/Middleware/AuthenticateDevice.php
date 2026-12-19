@@ -27,8 +27,11 @@ class AuthenticateDevice
             return response()->json(['ok' => false, 'error' => 'unknown_device_key'], 401);
         }
 
-        // Heartbeat: every valid request (telemetry, poll, ack, ping) counts as contact.
-        $device->forceFill(['last_seen_at' => now(), 'last_ip' => $request->ip()])->save();
+        // Heartbeat: every valid request counts as contact; throttle DB writes to at most once every 5s unless IP changed.
+        $now = now();
+        if ($device->last_ip !== $request->ip() || $device->last_seen_at === null || $device->last_seen_at->lt($now->copy()->subSeconds(5))) {
+            $device->forceFill(['last_seen_at' => $now, 'last_ip' => $request->ip()])->save();
+        }
 
         $request->attributes->set('device', $device);
 

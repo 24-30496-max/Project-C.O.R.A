@@ -125,7 +125,7 @@ class CoraAiStatusService
             ? SensorReading::where('device_id', $device->id)->orderByDesc('recorded_at')->first()
             : SensorReading::query()->latest('recorded_at')->first());
 
-        $latestTr = TelemetryReading::query()->latest('id')->first();
+        $latestTr = $reading === null ? TelemetryReading::query()->latest('id')->first() : null;
 
         $temp = $latestSr?->temperature_c ?? $latestTr?->temperature ?? 28.0;
         $humidity = $latestSr?->humidity_pct ?? $latestTr?->humidity ?? 64.0;

@@ -652,7 +652,7 @@ void executePolledCommand(int commandId, const char* key, const char* action) {
     manualMode = (strcasecmp(action, "MANUAL") == 0 || strcasecmp(action, "OFF") == 0);
     stateDirty = true;
     updateLcd();
-    sendV1CommandAck(commandId, key, !manualMode, "ai_or_web");
+    sendV1CommandAck(commandId, key, !manualMode, manualMode ? "manual" : "auto");
     return;
   }
 
@@ -738,10 +738,12 @@ void populateTelemetryObject(JsonObject data) {
   getPage1StatusLine(statusLine, sizeof(statusLine));
   bool meshClosed = (meshState == MeshState::CLOSED || meshState == MeshState::CLOSING);
 
-  data["device_id"]     = deviceId;
-  data["device_uid"]    = deviceId;
-  data["mode"]          = manualMode ? "manual" : "auto";
-  data["estop"]         = estopLatched;
+  data["device_id"]       = deviceId;
+  data["device_uid"]      = deviceId;
+  data["mode"]            = manualMode ? "manual" : "auto";
+  data["source"]          = estopLatched ? "emergency" : (manualMode ? "manual" : "auto");
+  data["manual_override"] = manualMode;
+  data["estop"]           = estopLatched;
   data["emergency_stop"]= estopLatched;
   data["net_mode"]      = useCloudMode ? "online" : "local";
   data["status"]        = statusLine;

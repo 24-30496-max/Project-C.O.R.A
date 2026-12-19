@@ -134,7 +134,7 @@ class SmsService
 
             $response = Http::withHeaders([
                 'x-api-key' => (string) config('services.textbee.key'),
-            ])->asJson()->timeout(8)->post($url, [
+            ])->asJson()->connectTimeout(2)->timeout(4)->post($url, [
                 'recipients' => [$recipient],
                 'message' => $body,
             ]);

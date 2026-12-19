@@ -42,7 +42,9 @@ class DeviceV1Controller extends Controller
     {
         $device = $request->attributes->get('device');
 
-        $ranges = TargetRange::orderBy('id')->get()->mapWithKeys(fn (TargetRange $r) => [
+        $rangeRows = TargetRange::orderBy('id')->get();
+
+        $ranges = $rangeRows->mapWithKeys(fn (TargetRange $r) => [
             $r->pollKey() => [
                 'min_value' => $r->min_value,
                 'max_value' => $r->max_value,
@@ -55,7 +57,7 @@ class DeviceV1Controller extends Controller
         return response()->json([
             'emergency_locked' => (bool) $device->emergency_locked,
             'target_ranges' => $ranges,
-            'thresholds' => (object) TargetRange::toThresholds(),
+            'thresholds' => (object) TargetRange::toThresholds($rangeRows),
             'commands' => $gateway->pullV1($device),
             'ai' => $aiPayload,
             'ai_summary' => $aiPayload,

@@ -62,8 +62,13 @@ class AlertService
             }
 
             // New and still-open alerts both go through the repeat limit (owner-only, default 5 per issue).
-            if (! $isSimulator) {
-                $this->sms->notifyAlert($alert, $this->repeatLimit($code, $ranges));
+            // Defer external TextBee HTTP call until after the response is sent to keep telemetry fast.
+            if (! $isSimulator && $this->sms->enabled()) {
+                $repeatLimit = $this->repeatLimit($code, $ranges);
+                $sms = $this->sms;
+                dispatch(function () use ($sms, $alert, $repeatLimit) {
+                    $sms->notifyAlert($alert, $repeatLimit);
+                })->afterResponse();
             }
         }
 

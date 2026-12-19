@@ -83,22 +83,30 @@ class DeviceGateway
     /** Returns pending commands for the device and marks them delivered. */
     private function collect(Device $device): Collection
     {
-        EquipmentCommand::where('device_id', $device->id)
-            ->where('status', 'pending')
-            ->where('created_at', '<', now()->subSeconds((int) config('greenhouse.command_ttl_seconds')))
-            ->update(['status' => 'expired', 'note' => 'Not collected in time']);
-
-        $commands = EquipmentCommand::with('equipment:id,key')
+        $pending = EquipmentCommand::with('equipment:id,key')
             ->where('device_id', $device->id)
             ->where('status', 'pending')
             ->orderBy('id')
             ->get();
 
-        if ($commands->isNotEmpty()) {
-            EquipmentCommand::whereIn('id', $commands->pluck('id'))->update(['status' => 'delivered', 'delivered_at' => now()]);
+        if ($pending->isEmpty()) {
+            return $pending;
         }
 
-        return $commands;
+        $cutoff = now()->subSeconds((int) config('greenhouse.command_ttl_seconds'));
+        [$expired, $commands] = $pending->partition(fn (EquipmentCommand $c) => $c->created_at && $c->created_at->lt($cutoff));
+
+        if ($expired->isNotEmpty()) {
+            EquipmentCommand::whereIn('id', $expired->pluck('id'))
+                ->update(['status' => 'expired', 'note' => 'Not collected in time']);
+        }
+
+        if ($commands->isNotEmpty()) {
+            EquipmentCommand::whereIn('id', $commands->pluck('id'))
+                ->update(['status' => 'delivered', 'delivered_at' => now()]);
+        }
+
+        return $commands->values();
     }
 
     public function acknowledge(Device $device, EquipmentCommand $command, bool $applied, ?string $note = null): void

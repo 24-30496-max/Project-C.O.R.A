@@ -172,4 +172,56 @@ class DeviceApiTest extends TestCase
 
         $this->actingAs($staff)->get(route('dashboard.export', ['days' => 1]))->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
     }
+
+    public function test_manual_command_and_manual_telemetry_stay_labeled_manual_while_auto_stays_auto(): void
+    {
+        $this->report();
+        $staff = User::factory()->approvedStaff()->create();
+
+        // 1. User triggers a manual command; stale opposite telemetry before ack must not flip it to auto.
+        $this->actingAs($staff)->post(route('dashboard.equipment.toggle', ['equipment' => 'ventilation_fans']), ['on' => 1])->assertRedirect();
+        $this->report(['outputs' => ['pump' => false, 'fans' => false, 'humidifier' => false, 'grow_lights' => false, 'vent_open' => true]])->assertCreated();
+
+        $fans = Equipment::where('key', 'ventilation_fans')->firstOrFail();
+        $this->assertTrue($fans->is_on);
+        $this->assertSame('manual', $fans->last_source);
+
+        // 2. Device acks the command, then sends telemetry; source must remain manual.
+        $command = EquipmentCommand::latest('id')->firstOrFail();
+        $this->postJson("/api/device/commands/{$command->id}/ack", ['applied' => true], ['X-Device-Key' => self::KEY])->assertOk();
+        $this->report(['outputs' => ['pump' => false, 'fans' => true, 'humidifier' => false, 'grow_lights' => false, 'vent_open' => true]])->assertCreated();
+
+        $this->assertSame('manual', $fans->fresh()->last_source);
+        $this->assertSame('manual', $fans->events()->latest('id')->first()->source);
+
+        // 3. ESP32 reports manual_override / source: manual via /api/devices/telemetry.
+        $this->postJson('/api/devices/telemetry', [
+            'device_id' => 'esp32-01',
+            'mode' => 'manual',
+            'source' => 'manual',
+            'manual_override' => true,
+            'estop' => false,
+            'status' => 'MANUAL',
+            'actuators' => ['grow_lights' => true],
+        ], ['X-API-Key' => self::KEY])->assertCreated();
+
+        $lights = Equipment::where('key', 'grow_lights')->firstOrFail();
+        $this->assertTrue($lights->is_on);
+        $this->assertSame('manual', $lights->last_source);
+
+        // 4. True automation trigger (mode: auto, no matching manual command) stays labeled auto.
+        $this->postJson('/api/devices/telemetry', [
+            'device_id' => 'esp32-01',
+            'mode' => 'auto',
+            'source' => 'auto',
+            'manual_override' => false,
+            'estop' => false,
+            'status' => 'AUTO',
+            'actuators' => ['humidifier' => true],
+        ], ['X-API-Key' => self::KEY])->assertCreated();
+
+        $humidifier = Equipment::where('key', 'humidifier')->firstOrFail();
+        $this->assertTrue($humidifier->is_on);
+        $this->assertSame('auto', $humidifier->last_source);
+    }
 }

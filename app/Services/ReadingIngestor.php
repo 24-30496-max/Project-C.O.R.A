@@ -16,10 +16,10 @@ class ReadingIngestor
     /** equipment key => accepted field names in the device payload "outputs" / "actuators" / "relays" */
     private const OUTPUT_FIELDS = [
         'water_pump' => ['pump', 'water_pump', 'r1', 'relay1'],
-        'ventilation_fans' => ['fans', 'fan', 'intake_fan', 'exhaust_fan', 'ventilation_fans', 'exhaust', 'r3', 'relay3'],
+        'ventilation_fans' => ['fans', 'fan', 'intake_fan', 'exhaust_fan', 'exhaust_fans', 'ventilation_fans', 'exhaust', 'r3', 'relay3'],
         'humidifier' => ['humidifier', 'misting', 'mist', 'r2', 'relay2'],
         'grow_lights' => ['grow_lights', 'lights', 'light', 'grow_light', 'r4', 'relay4'],
-        'mesh_cover' => ['vent_open', 'mesh_cover', 'mesh', 'shade', 'cover', 'vent', 'shade_deg', 'shade_angle', 'servo'],
+        'mesh_cover' => ['vent_open', 'mesh_cover', 'shade_mesh', 'mesh', 'shade', 'cover', 'vent', 'shade_deg', 'shade_angle', 'servo'],
     ];
 
     private const ANGLE_FIELDS = ['shade_deg', 'shade_angle', 'servo'];
@@ -33,7 +33,7 @@ class ReadingIngestor
 
     public function ingest(Device $device, array $data, ?string $ip = null): SensorReading
     {
-        return DB::transaction(function () use ($device, $data, $ip) {
+        $reading = DB::transaction(function () use ($device, $data, $ip) {
             $soilMoisture = isset($data['soil_moisture']) && $data['soil_moisture'] !== null
                 ? round(max(0.0, min(100.0, (float) $data['soil_moisture'])), 1)
                 : (isset($data['soil_raw']) ? SensorConverter::soilPct($data['soil_raw']) : null);
@@ -53,23 +53,37 @@ class ReadingIngestor
                 'recorded_at' => now(),
             ]);
 
-            $device->forceFill([
-                'last_seen_at' => now(),
-                'last_ip' => $ip,
-                'emergency_locked' => $reading->emergency_stop,
-                'firmware' => $data['firmware'] ?? $device->firmware,
-            ])->save();
+            $newFirmware = $data['firmware'] ?? $device->firmware;
+            $now = now();
+            if (
+                (bool) $device->emergency_locked !== (bool) $reading->emergency_stop
+                || $device->firmware !== $newFirmware
+                || ($ip !== null && $device->last_ip !== $ip)
+                || $device->last_seen_at === null
+                || $device->last_seen_at->lt($now->copy()->subSeconds(5))
+            ) {
+                $device->forceFill([
+                    'last_seen_at' => $now,
+                    'last_ip' => $ip ?? $device->last_ip,
+                    'emergency_locked' => $reading->emergency_stop,
+                    'firmware' => $newFirmware,
+                ])->save();
+            }
 
-            $this->syncEquipment($device, $data['outputs'] ?? []);
-            $this->syncPumpLockout($device, $data['pump_lock_remaining_sec'] ?? null);
-            $this->alerts->evaluate($reading);
-            $this->aiStatus->evaluateAndStore($device, $reading);
+            $items = $this->syncEquipment($device, $data['outputs'] ?? [], $data);
+            $this->syncPumpLockout($device, $data['pump_lock_remaining_sec'] ?? null, $items['water_pump'] ?? null);
 
             return $reading;
         });
+
+        // Evaluate alerts and AI cache outside the DB transaction to avoid holding row locks.
+        $this->alerts->evaluate($reading);
+        $this->aiStatus->evaluateAndStore($device, $reading);
+
+        return $reading;
     }
 
-    private function syncPumpLockout(Device $device, mixed $remainingSec): void
+    private function syncPumpLockout(Device $device, mixed $remainingSec, ?Equipment $pump = null): void
     {
         if ($remainingSec === null) {
             return;
@@ -81,7 +95,7 @@ class ReadingIngestor
         if ($sec > 0) {
             Cache::put($key, now()->addSeconds($sec)->toIso8601String(), now()->addSeconds($sec + 30));
 
-            $pump = Equipment::where('key', 'water_pump')->first();
+            $pump = $pump ?? Equipment::where('key', 'water_pump')->first();
             if ($pump) {
                 EquipmentCommand::where('device_id', $device->id)
                     ->where('equipment_id', $pump->id)
@@ -95,7 +109,8 @@ class ReadingIngestor
         }
     }
 
-    private function syncEquipment(Device $device, array $outputs): void
+    /** @return \Illuminate\Support\Collection<string, Equipment> */
+    private function syncEquipment(Device $device, array $outputs, array $context = [])
     {
         $flatOutputs = [];
         foreach ($outputs as $k => $v) {
@@ -108,7 +123,40 @@ class ReadingIngestor
             }
         }
 
+        $reportedSource = isset($context['source']) && is_string($context['source'])
+            ? strtolower(trim($context['source']))
+            : null;
+        $reportedMode = isset($context['mode']) && is_string($context['mode'])
+            ? strtolower(trim($context['mode']))
+            : null;
+        $manualOverride = $this->toBool($context['manual_override'] ?? null) === true;
+        $telemetryIsManual = $reportedSource === 'manual'
+            || $manualOverride
+            || ($reportedMode === 'manual' && $reportedSource !== 'auto');
+        $commandWindow = now()->subSeconds(max(60, (int) config('greenhouse.command_ttl_seconds', 120)));
+        $staleDeliveredCutoff = now()->subSeconds(5);
+
         $items = Equipment::all()->keyBy('key');
+
+        // Load all active or recently completed commands for this device in one query instead of N+1 per-item queries.
+        $commandsByEquipment = EquipmentCommand::where('device_id', $device->id)
+            ->where(function ($q) use ($commandWindow) {
+                $q->whereIn('status', ['pending', 'delivered'])
+                    ->orWhere(function ($q2) use ($commandWindow) {
+                        $q2->where('status', 'completed')
+                            ->where(function ($q3) use ($commandWindow) {
+                                $q3->where('applied_at', '>=', $commandWindow)
+                                    ->orWhere(function ($q4) use ($commandWindow) {
+                                        $q4->whereNull('applied_at')->where('updated_at', '>=', $commandWindow);
+                                    });
+                            });
+                    });
+            })
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('equipment_id');
+
+        $commandIdsToComplete = [];
 
         foreach (self::OUTPUT_FIELDS as $key => $fields) {
             if (! isset($items[$key])) {
@@ -138,34 +186,62 @@ class ReadingIngestor
 
             $item = $items[$key];
             $expectedAction = $isOn ? 'ON' : 'OFF';
+            $oppositeAction = $isOn ? 'OFF' : 'ON';
+            $eqCommands = $commandsByEquipment->get($item->id, collect());
 
-            $confirmedCommand = EquipmentCommand::where('device_id', $device->id)
-                ->where('equipment_id', $item->id)
-                ->whereIn('status', ['pending', 'delivered'])
-                ->where('action', $expectedAction)
-                ->latest('id')
-                ->first();
+            $confirmedCommand = $eqCommands->first(fn (EquipmentCommand $c) => in_array($c->status, ['pending', 'delivered'], true) && $c->action === $expectedAction);
+
+            $source = 'auto';
+            $userId = null;
 
             if ($confirmedCommand) {
-                EquipmentCommand::where('device_id', $device->id)
-                    ->where('equipment_id', $item->id)
-                    ->whereIn('status', ['pending', 'delivered'])
-                    ->where('action', $expectedAction)
-                    ->update(['status' => 'completed', 'applied_at' => now()]);
-            } else {
-                // If ESP32 already collected/delivered a command and telemetry confirms live state, clear stale delivered status.
-                EquipmentCommand::where('device_id', $device->id)
-                    ->where('equipment_id', $item->id)
-                    ->where('status', 'delivered')
-                    ->where('delivered_at', '<=', now()->subSeconds(5))
-                    ->update(['status' => 'completed', 'applied_at' => now()]);
-            }
+                foreach ($eqCommands as $c) {
+                    if (in_array($c->status, ['pending', 'delivered'], true) && $c->action === $expectedAction) {
+                        $commandIdsToComplete[] = $c->id;
+                    }
+                }
 
-            $source = $confirmedCommand ? 'manual' : 'auto';
-            $userId = $confirmedCommand?->requested_by;
+                $source = 'manual';
+                $userId = $confirmedCommand->requested_by;
+            } else {
+                // Do not let stale telemetry overwrite an in-flight manual command with Auto rule.
+                $inFlightOpposite = $eqCommands->contains(fn (EquipmentCommand $c) => in_array($c->status, ['pending', 'delivered'], true)
+                    && $c->action === $oppositeAction
+                    && $c->created_at
+                    && $c->created_at->gte($commandWindow));
+
+                if ($inFlightOpposite) {
+                    continue;
+                }
+
+                // If ESP32 already collected/delivered a command and telemetry confirms live state, clear stale delivered status.
+                foreach ($eqCommands as $c) {
+                    if ($c->status === 'delivered' && $c->delivered_at && $c->delivered_at->lte($staleDeliveredCutoff)) {
+                        $commandIdsToComplete[] = $c->id;
+                    }
+                }
+
+                $recentCompletedCommand = $eqCommands->first(fn (EquipmentCommand $c) => $c->status === 'completed' && $c->action === $expectedAction);
+
+                if ($recentCompletedCommand) {
+                    $source = 'manual';
+                    $userId = $recentCompletedCommand->requested_by;
+                } elseif ($telemetryIsManual) {
+                    $source = 'manual';
+                } elseif (in_array($reportedSource, ['emergency', 'fallback'], true)) {
+                    $source = $reportedSource;
+                }
+            }
 
             $this->equipment->recordState($item, $isOn, $source, $userId);
         }
+
+        if ($commandIdsToComplete !== []) {
+            EquipmentCommand::whereIn('id', array_unique($commandIdsToComplete))
+                ->update(['status' => 'completed', 'applied_at' => now()]);
+        }
+
+        return $items;
     }
 
     private function toBool(mixed $value): ?bool
