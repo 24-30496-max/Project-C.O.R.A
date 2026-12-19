@@ -233,7 +233,7 @@
       pill.classList.toggle('is-offline', !d.online);
       pillText.textContent = d.online ? 'Controller Online' : 'Controller Offline (45s Fail-Safe)';
       if (note) {
-        var base = d.demo ? 'Demo baseline values: no controller has reported yet.' : d.simulated ? 'Values come from the demo simulator.' : 'Latest reading from the greenhouse controller.';
+        var base = d.demo ? 'Waiting for first controller report — baseline values shown.' : d.simulated ? 'Test feed values shown.' : 'Latest reading from the greenhouse controller.';
         note.textContent = base + ' Read-only view. Controls are for signed-in staff only.';
       }
     }

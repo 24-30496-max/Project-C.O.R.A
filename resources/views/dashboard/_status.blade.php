@@ -10,7 +10,7 @@
     @endif
 </div>
 <div id="sim" class="banner banner-sim" @if (! ($dev['exists'] && $dev['is_simulator'])) hidden @endif>
-    <strong>Demo data.</strong> These readings come from the simulator, not the real greenhouse.
+    <strong>Test feed active.</strong> These readings come from the automated test feed, not the greenhouse controller.
 </div>
 <div id="locked" class="banner banner-locked" role="alert" @if (! $dev['emergency_locked']) hidden @endif>
     <strong>Emergency stop is engaged.</strong> All equipment is off and the mesh cover is closed. An Owner/Admin can unlock it on the Equipment page.

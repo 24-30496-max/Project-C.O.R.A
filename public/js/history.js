@@ -34,7 +34,7 @@
     if (!pts.length) {
       var p = document.createElement('p');
       p.className = 'empty';
-      p.textContent = 'No readings for this period yet. Start the controller or the demo simulator and check back.';
+      p.textContent = 'No readings for this period yet. Connect the controller and check back.';
       holder.appendChild(p);
       statsEl.textContent = '';
       return;

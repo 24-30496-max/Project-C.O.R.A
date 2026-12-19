@@ -36,7 +36,7 @@
                 <li>Public site: articles, FAQ, contact form, testimonials, documentation.</li>
                 <li>Accounts with email verification, roles and owner approval.</li>
                 <li>Dashboard: live readings, history, alerts, equipment override, emergency stop, target ranges.</li>
-                <li>Device API for the ESP32-S3, and a demo simulator.</li>
+                <li>Device API for the ESP32-S3 controller and automated test harness.</li>
                 <li>SMS alerts for new alerts through Semaphore, sent to the Farm Owner only, capped at an Owner-adjustable number of repeats (default 5) with a gap between repeats, and a message log.</li>
                 <li>Admin-adjustable Time of ON for the pump (up to 120 seconds by default) and misting, and an alert repeat limit, on the target ranges page.</li>
                 <li>Owner tools: analytics, audit trail, error log, content management.</li>

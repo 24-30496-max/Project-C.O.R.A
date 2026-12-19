@@ -14,11 +14,11 @@
 @endphp
 <div class="card cx-failsafe" data-failsafe>
     <div class="cx-snap-head">
-        <h3>45-second fail-safe simulator</h3>
+        <h3>45-second fail-safe preview</h3>
         <p class="cx-pill is-online" data-fs-pill role="status"><span class="cx-pill-dot" aria-hidden="true"></span><span data-fs-pill-text>Normal · Online Auto Mode</span></p>
     </div>
-    <p class="mt-1 maxw-m">See what the controller does by itself when Wi-Fi or the server has been unreachable for 45 seconds. This is a demonstration only; it does not touch any equipment.</p>
-    <p class="mt-2"><button class="btn btn-primary" type="button" data-fs-toggle aria-pressed="false">Simulate Wi-Fi / Server Drop (45s)</button></p>
+    <p class="mt-1 maxw-m">See what the controller does by itself when Wi-Fi or the server has been unreachable for 45 seconds. This interactive preview does not touch any live equipment.</p>
+    <p class="mt-2"><button class="btn btn-primary" type="button" data-fs-toggle aria-pressed="false">Preview Wi-Fi / Server Drop (45s)</button></p>
     <ul class="cx-acts mt-2">
         @foreach ($acts as [$name, $normal, $fail, $tone, $why])
             <li class="cx-act">

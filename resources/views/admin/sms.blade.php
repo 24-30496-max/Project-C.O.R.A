@@ -4,7 +4,7 @@
 @section('content')
 <div class="page-head">
     <h1>SMS log</h1>
-    <p>Every text message the site tried to send. Only masked numbers are kept. Demo simulator alerts never send messages.</p>
+    <p>Every text message the site tried to send. Only masked numbers are kept.</p>
 </div>
 
 <div class="banner @unless ($enabled) banner-offline @endunless">
