@@ -50,7 +50,7 @@ class HomeController extends Controller
     private function snapshot(): array
     {
         $demo = [
-            'temperature_c' => 24.0, 'humidity_pct' => 65.0, 'soil_moisture' => 58.0, 'soil_raw' => 1650,
+            'temperature_c' => 24.0, 'humidity_pct' => 65.0, 'soil_moisture' => 58.0,
             'light_lux' => 5200.0, 'water_distance_cm' => 8.5, 'gas_raw' => 910,
         ];
 

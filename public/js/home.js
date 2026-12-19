@@ -218,7 +218,7 @@
     var fmt = {
       temperature_c: function (v) { return Number(v).toFixed(1); },
       humidity_pct: function (v) { return Math.round(v).toString(); },
-      soil_raw: function (v) { return Math.round(v).toLocaleString('en-US'); },
+      soil_moisture: function (v) { return Math.round(v).toString(); },
       light_lux: function (v) { return Math.round(v).toLocaleString('en-US'); },
       water_distance_cm: function (v) { return Number(v).toFixed(1); },
       gas_raw: function (v) { return Math.round(v).toLocaleString('en-US'); }

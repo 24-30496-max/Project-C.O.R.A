@@ -1,13 +1,14 @@
 {{-- Public, read-only greenhouse snapshot. No controls. Updated by public/js/home.js from /snapshot.json. --}}
 @php
-    $m = $snapshot['metrics'];
+    $m = $snapshot['metrics'] ?? [];
+    $soilVal = $m['soil_moisture'] ?? null;
     $tiles = [
-        ['temperature_c', 'Air temperature', '°C', number_format($m['temperature_c'], 1)],
-        ['humidity_pct', 'Relative humidity', '%', number_format($m['humidity_pct'], 0)],
-        ['soil_raw', 'Soil moisture (raw)', '', number_format($m['soil_raw'], 0)],
-        ['light_lux', 'Light', 'lux', number_format($m['light_lux'], 0)],
-        ['water_distance_cm', 'Water level (distance)', 'cm', number_format($m['water_distance_cm'], 1)],
-        ['gas_raw', 'Air quality (raw)', '', number_format($m['gas_raw'], 0)],
+        ['temperature_c', 'Air temperature', '°C', isset($m['temperature_c']) ? number_format((float) $m['temperature_c'], 1) : '–'],
+        ['humidity_pct', 'Relative humidity', '%', isset($m['humidity_pct']) ? number_format((float) $m['humidity_pct'], 0) : '–'],
+        ['soil_moisture', 'Soil moisture', '%', $soilVal !== null ? number_format((float) $soilVal, 0) : '–'],
+        ['light_lux', 'Light', 'lux', isset($m['light_lux']) ? number_format((float) $m['light_lux'], 0) : '–'],
+        ['water_distance_cm', 'Water level (distance)', 'cm', isset($m['water_distance_cm']) ? number_format((float) $m['water_distance_cm'], 1) : '–'],
+        ['gas_raw', 'Air quality (raw)', '', isset($m['gas_raw']) ? number_format((float) $m['gas_raw'], 0) : '–'],
     ];
 @endphp
 <div class="card cx-snapshot" data-snapshot data-url="{{ route('home.snapshot') }}" data-interval="20000">
