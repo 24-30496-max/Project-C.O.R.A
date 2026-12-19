@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#f6f5f1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @if (request()->attributes->get('view_token'))<meta name="view-token" content="{{ request()->attributes->get('view_token') }}">@endif
-    <link rel="icon" href="{{ asset('img/logo.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset('images/logo.svg') }}" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&family=JetBrains+Mono:wght@500;600&display=swap">

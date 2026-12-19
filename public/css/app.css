@@ -584,6 +584,8 @@ input:disabled, select:disabled, textarea:disabled { background: var(--stone-100
   right: 12px;
   top: 50%;
   transform: translateY(-50%);
+  z-index: 10;
+  pointer-events: auto;
   background: none;
   border: none;
   padding: 4px;
@@ -591,6 +593,9 @@ input:disabled, select:disabled, textarea:disabled { background: var(--stone-100
   color: #52605a;
   display: inline-flex;
   align-items: center;
+}
+.password-toggle-btn svg {
+  pointer-events: none;
 }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1.4rem; }

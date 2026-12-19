@@ -9,8 +9,8 @@
                    @if (!empty($required)) required @endif
                    @if (!empty($max)) maxlength="{{ $max }}" @endif
                    @if ($errors->has($name)) aria-invalid="true" aria-describedby="{{ $id }}-err" @elseif (!empty($hint)) aria-describedby="{{ $id }}-hint" @endif>
-            <button type="button" class="password-toggle-btn" data-target="{{ $id }}">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button type="button" class="password-toggle-btn" data-target="{{ $id }}" data-toggle-password="#{{ $id }}" aria-label="Show password" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                     <circle cx="12" cy="12" r="3"/>
                 </svg>
